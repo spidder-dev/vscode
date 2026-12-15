@@ -19,10 +19,14 @@ const file = (relative: string) => vscode.Uri.file(path.join(workspace(), relati
 const spidderOnes = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filter((d) => d.source === "spidder");
 
 /** Wait until `ready()` holds, or fail after `ms` with `what`. */
-async function until<T>(what: string, ready: () => T | undefined | false, ms = 20_000): Promise<T> {
+async function until<T>(
+  what: string,
+  ready: () => T | undefined | false | Promise<T | undefined | false>,
+  ms = 20_000,
+): Promise<T> {
   const start = Date.now();
   for (;;) {
-    const value = ready();
+    const value = await ready();
     if (value) {
       return value;
     }
@@ -321,6 +325,90 @@ test("Get started opens the walkthrough", async () => {
     vscode.window.tabGroups.all.flatMap((group) => group.tabs).find((tab) => /Welcome|Walkthrough/i.test(tab.label)),
   );
   await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+});
+
+/** The lenses above `relative`, once spidder explain has given them. */
+async function lensesOf(relative: string, ready: (lenses: vscode.CodeLens[]) => boolean = (l) => l.length > 0) {
+  const uri = file(relative);
+  return until(`the lenses of ${relative}`, async () => {
+    const lenses = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", uri);
+    const ours = lenses.filter((lens) => lens.command?.title);
+    return ready(ours) && ours;
+  }, 30_000);
+}
+
+const titled = (lenses: vscode.CodeLens[]) => lenses.map((lens) => [lens.range.start.line, lens.command?.title]);
+
+test("above each component and value, what it updates", async () => {
+  await vscode.window.showTextDocument(file("app/app.py"));
+  const lenses = await lensesOf("app/app.py");
+  assert.deepEqual(titled(lenses), [
+    // Above `@component`, and above the line that makes the value.
+    [4, "Counter: 1 live value · 1 wire · 1 node built once"],
+    [6, "count → text in <button>"],
+    [10, "App: No live values: built once, never written again"],
+  ]);
+  // Clicking it shows the places it writes: `button(` on line 8.
+  const count = lenses[1].command!;
+  assert.equal(count.command, "spidder.showWires");
+  const places = count.arguments![2] as vscode.Location[];
+  assert.deepEqual(
+    places.map((place) => [place.range.start.line, place.range.start.character, place.range.end.character]),
+    [[7, 11, 17]],
+  );
+  await vscode.commands.executeCommand(count.command, ...count.arguments!);
+  await vscode.commands.executeCommand("closeReferenceSearch");
+  // A prop, in another file.
+  await vscode.window.showTextDocument(file("app/parts/card.py"));
+  assert.deepEqual(titled(await lensesOf("app/parts/card.py")), [
+    [3, "Card: 1 live value · 1 wire · 1 node built once"],
+    // A prop, above the `def` that takes it.
+    [4, "title → text in <div>"],
+  ]);
+});
+
+test("while the file is edited, each line follows its text", async () => {
+  const editor = await vscode.window.showTextDocument(file("app/app.py"));
+  await editor.edit((builder) => builder.insert(new vscode.Position(0, 0), "# one\n# two\n"));
+  const moved = await lensesOf("app/app.py", (lenses) => lenses[0]?.range.start.line === 6);
+  assert.deepEqual(titled(moved).map(([line]) => line), [6, 8, 12]);
+  await vscode.commands.executeCommand("workbench.action.files.revert");
+  await lensesOf("app/app.py", (lenses) => lenses[0]?.range.start.line === 4);
+});
+
+test("a file that does not compile keeps the lines it had", async () => {
+  const extension = vscode.extensions.getExtension("spidder.spidder")!;
+  const lenses = (await extension.activate()).lenses;
+  const app = path.join(workspace(), "app", "app.py");
+  const before = lenses.reportOf(app);
+  assert.ok(before);
+  await edit("app/app.py", 'f"{count}"', 'f"{coutn}"');
+  // The check runs too; give explain the same time to answer.
+  await until("the error", () => spidderOnes(file("app/app.py")).length > 0, 30_000);
+  assert.equal(lenses.reportOf(app), before);
+  assert.equal(titled(await lensesOf("app/app.py"))[1][1], "count → text in <button>");
+  await edit("app/app.py", 'f"{coutn}"', 'f"{count}"');
+  await until("the error to go", () => spidderOnes(file("app/app.py")).length === 0, 30_000);
+});
+
+test("no lines in a test file, or when the setting is off", async () => {
+  await vscode.window.showTextDocument(file("app/tests/test_app.py"));
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  const inTests = await vscode.commands.executeCommand<vscode.CodeLens[]>(
+    "vscode.executeCodeLensProvider",
+    file("app/tests/test_app.py"),
+  );
+  assert.deepEqual(inTests.filter((lens) => lens.command?.title.includes("→")), []);
+  const settings = vscode.workspace.getConfiguration("spidder");
+  await settings.update("codeLens", false, vscode.ConfigurationTarget.Workspace);
+  try {
+    await vscode.window.showTextDocument(file("app/app.py"));
+    const off = await vscode.commands.executeCommand<vscode.CodeLens[]>("vscode.executeCodeLensProvider", file("app/app.py"));
+    assert.deepEqual(off.filter((lens) => lens.command?.title), []);
+  } finally {
+    await settings.update("codeLens", undefined, vscode.ConfigurationTarget.Workspace);
+  }
+  await lensesOf("app/app.py");
 });
 
 test("the commands are there", async () => {
