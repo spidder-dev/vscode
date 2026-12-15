@@ -2,6 +2,7 @@
 // fixture/. Each test waits for what the extension shows, as a person would.
 
 import assert from "node:assert/strict";
+import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
@@ -245,9 +246,86 @@ test("closing the preview stops its server", async () => {
   assert.ok(!answered, "the server stopped");
 });
 
+async function start() {
+  const extension = vscode.extensions.getExtension("spidder.spidder");
+  assert.ok(extension, "the extension is installed");
+  return (await extension.activate()).start;
+}
+
+async function closePreview(): Promise<void> {
+  const tab = previewTab();
+  if (tab) {
+    await vscode.window.tabGroups.close(tab);
+  }
+  const panel = await preview();
+  await until("the preview to close", () => panel.current === undefined);
+}
+
+test("New app makes an app with spidder new, and opens it with its preview", async () => {
+  const made = await (await start()).newApp(vscode.Uri.file(workspace()), "made-app");
+  const folder = path.join(workspace(), "made-app");
+  assert.equal(made, folder);
+  assert.ok(fs.existsSync(path.join(folder, "app.py")));
+  assert.ok(fs.existsSync(path.join(folder, "pyproject.toml")));
+  assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, path.join(folder, "app.py"));
+  const panel = await preview();
+  const running = await until("its preview", () => panel.current?.kind === "running" && panel.current, 30_000);
+  assert.equal(running.cwd, folder);
+  assert.equal(previewTab()?.label, "Preview: made-app");
+  assert.match(await (await fetch(running.kind === "running" ? running.url : "")).text(), /id="app"/);
+  await closePreview();
+});
+
+test("New app will not take a name that is not a project's, or a folder in use", async () => {
+  const making = await start();
+  assert.equal(await making.newApp(vscode.Uri.file(workspace()), "bad name!"), undefined);
+  assert.ok(!fs.existsSync(path.join(workspace(), "bad name!")));
+  const before = fs.readdirSync(path.join(workspace(), "app")).sort();
+  assert.equal(await making.newApp(vscode.Uri.file(workspace()), "app"), undefined);
+  assert.deepEqual(fs.readdirSync(path.join(workspace(), "app")).sort(), before);
+});
+
+test("an app made for another window opens there, with its preview", async () => {
+  // As when New app opens the folder: the window that opens it starts the
+  // extension, which finds the app it was to open.
+  const making = await start();
+  const entry = path.join(workspace(), "app.py");
+  fs.writeFileSync(entry, 'from spidder import component, h1\n\n\n@component\ndef App():\n    return h1("hi")\n');
+  try {
+    await making.remember(path.join(workspace(), "elsewhere"));
+    await making.openJustMade();
+    const panel = await preview();
+    assert.equal(panel.current, undefined, "not this window's app: nothing opens");
+    await making.remember(workspace());
+    await making.openJustMade();
+    assert.equal(vscode.window.activeTextEditor?.document.uri.fsPath, entry);
+    await until("its preview", () => panel.current?.kind === "running" && panel.current.cwd === workspace(), 30_000);
+    await closePreview();
+    // Once only.
+    await making.openJustMade();
+    assert.equal(panel.current, undefined);
+  } finally {
+    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+    fs.rmSync(entry);
+  }
+});
+
+test("Check spidder is installed says its version", async () => {
+  const version = await (await start()).checkInstall();
+  assert.match(version ?? "", /^\d+\.\d+\.\d+/);
+});
+
+test("Get started opens the walkthrough", async () => {
+  await vscode.commands.executeCommand("spidder.start");
+  await until("the walkthrough", () =>
+    vscode.window.tabGroups.all.flatMap((group) => group.tabs).find((tab) => /Welcome|Walkthrough/i.test(tab.label)),
+  );
+  await vscode.commands.executeCommand("workbench.action.closeAllEditors");
+});
+
 test("the commands are there", async () => {
   const commands = await vscode.commands.getCommands(true);
-  for (const name of ["spidder.check", "spidder.dev", "spidder.build", "spidder.explain", "spidder.preview", "spidder.test", "spidder.testFile"]) {
+  for (const name of ["spidder.newApp", "spidder.start", "spidder.checkInstall", "spidder.check", "spidder.dev", "spidder.build", "spidder.explain", "spidder.preview", "spidder.test", "spidder.testFile"]) {
     assert.ok(commands.includes(name), name);
   }
 });

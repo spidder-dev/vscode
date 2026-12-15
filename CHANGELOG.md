@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Get started: a walkthrough to install spidder, make an app, preview,
+  check and test it.
+- New app: runs `spidder new` where you choose, and opens the app with
+  its preview. Names that are not a project's are refused before it runs.
+- Commands: New app, Get started, Check spidder is installed.
 - Preview: your app in a panel beside the code, updated as you save, with
   Reload, Full, Tablet and Phone widths, and Open in browser. It runs a
   `spidder dev` of its own, which closing the panel stops.
