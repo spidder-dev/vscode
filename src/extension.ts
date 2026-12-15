@@ -1,8 +1,9 @@
 // The spidder extension: runs `spidder check --json` when a file of a
 // spidder app is opened or saved, and underlines what it finds; shows the
 // app's tests in the Testing view and runs them; shows the app in a preview
-// panel; makes new apps, with a walkthrough to get started; adds commands to
-// start the dev server, build, and explain a file.
+// panel; shows above each value of a component what it updates; makes new
+// apps, with a walkthrough to get started; adds commands to start the dev
+// server, build, and explain a file.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -11,6 +12,7 @@ import * as vscode from "vscode";
 import { findApp, importsSpidder, planCheck, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
 import { NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
+import { Lenses } from "./lenses.ts";
 import { Preview } from "./preview.ts";
 import { Start } from "./start.ts";
 import { Tests } from "./testing.ts";
@@ -22,6 +24,7 @@ export interface Api {
   tests: Tests;
   preview: Preview;
   start: Start;
+  lenses: Lenses;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
@@ -30,10 +33,12 @@ export function activate(context: vscode.ExtensionContext): Api {
   const tests = new Tests(checker.log, spidderFor);
   const preview = new Preview(checker.log, spidderFor);
   const start = new Start(context.globalState, checker.log, spidderFor, preview);
+  const lenses = new Lenses(checker.log, spidderFor);
   context.subscriptions.push(
     checker,
     tests,
     preview,
+    lenses,
     vscode.workspace.registerTextDocumentContentProvider(EXPLAIN_SCHEME, explanations),
     vscode.workspace.onDidSaveTextDocument((document) => checker.documentChanged(document)),
     vscode.workspace.onDidOpenTextDocument((document) => checker.documentOpened(document)),
@@ -83,7 +88,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   // The ▶ beside each test shows once its file is known: find them all.
   tests.discover();
   start.openJustMade();
-  return { tests, preview, start };
+  return { tests, preview, start, lenses };
 }
 
 /** The preview button shows in the title bar of a file of a spidder app. */

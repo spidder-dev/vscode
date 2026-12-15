@@ -2,7 +2,9 @@
 // `check --json` reports `coutn` as an unknown name wherever it appears in
 // a .py file under the folder it runs in (as spidder would in the files an
 // app imports), with columns in characters as spidder counts them.
-// `explain FILE` prints the component names in FILE.
+// `explain FILE` prints the component names in FILE; `explain --json FILE`
+// finds state, props and the elements whose text reads them, as spidder
+// reports them for files as plain as the fixture's.
 // `test --json [FILE...] [-k A or B]` runs the `def test_` functions of test
 // files that import spidder.testing: one fails at a line marked FAIL_HERE,
 // and `def name(:` does not compile, with the messages spidder gives.
@@ -112,6 +114,52 @@ if (command === "--version") {
   const failed = tests.filter((t) => t.outcome === "failed").length;
   console.log(JSON.stringify({ browser: tests.length ? "Stand-in" : "", passed: tests.length - failed, failed, seconds: 0.01, tests }));
   process.exit(tests.length === 0 ? 5 : failed > 0 ? 1 : 0);
+} else if (command === "explain" && args.includes("--json")) {
+  const file = args.find((arg) => arg !== "--json") ?? "app.py";
+  const text = fs.readFileSync(file, "utf8");
+  if (text.includes("coutn")) {
+    console.error("error: `coutn` is not defined in this component");
+    process.exit(1);
+  }
+  const lines = text.split("\n");
+  const starts = [];
+  lines.forEach((line, i) => {
+    const def = /^def (\w+)\((.*)\):/.exec(line);
+    if (def && lines[i - 1]?.trim() === "@component") starts.push({ i, name: def[1], params: def[2] });
+  });
+  const components = starts.map(({ i, name, params }, n) => {
+    const end = n + 1 < starts.length ? starts[n + 1].i : lines.length;
+    const values = [];
+    for (const param of params.split(",")) {
+      const prop = /^\s*(\w+)\s*:/.exec(param);
+      if (prop) values.push({ name: prop[1], kind: "prop", line: i + 1, column: 5, from: i + 1 });
+    }
+    for (let j = i + 1; j < end; j++) {
+      const made = /^(\s*)(\w+), set_\w+ = state\(/.exec(lines[j]);
+      if (made) values.push({ name: made[2], kind: "state", line: j + 1, column: made[1].length + 1, from: j + 1 });
+    }
+    return {
+      name, line: i + 1, column: 5,
+      values: values.map(({ name: value, kind, line, column, from }) => {
+        const wires = [];
+        let handler_reads = 0;
+        for (let j = from; j < end; j++) {
+          const write = new RegExp(`(\\w+)\\((?:f"[^"]*\\{${value}\\}|${value}\\b)`).exec(lines[j]);
+          if (write) wires.push({ target: `text in <${write[1]}>`, line: j + 1, column: write.index + 1, context: null });
+          if (new RegExp(`lambda[^:]*:.*\\b${value}\\b`).test(lines[j])) handler_reads += 1;
+        }
+        return { name: value, kind, detail: null, line, column, handler_reads, wires };
+      }),
+      static_elements: 1,
+      static_texts: 0,
+    };
+  });
+  const values = components.reduce((sum, c) => sum + c.values.length, 0);
+  const wires = components.reduce((sum, c) => sum + c.values.reduce((w, v) => w + v.wires.length, 0), 0);
+  console.log(JSON.stringify({
+    version: 1, file, components,
+    totals: { components: components.length, values, wires, static_elements: components.length, static_texts: 0 },
+  }));
 } else if (command === "explain") {
   const text = fs.readFileSync(args[0], "utf8");
   console.log([...text.matchAll(/^def (\w+)/gm)].map((m) => `${m[1]}\n  (explained)`).join("\n"));

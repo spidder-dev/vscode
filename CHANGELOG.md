@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **What each value updates**: above each component and each value that
+  can change, a line says what the value writes on the page when it
+  changes, from `spidder explain --json`. Click it to see each place. A
+  value that writes nothing says so. Needs spidder 0.13.0 or later; the
+  `spidder.codeLens` setting turns it off.
+
 ## 0.2.0
 
 - **Preview**: your app in a panel beside the code, updated as you save,

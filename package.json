@@ -127,6 +127,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Run `spidder check` when a file of a spidder app is opened or saved, and underline what it finds."
+        },
+        "spidder.codeLens": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show above each component and each of its values what the value updates when it changes, from `spidder explain`. Needs spidder 0.13.0 or later."
         }
       }
     },

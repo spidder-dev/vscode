@@ -54,6 +54,33 @@ The bar above the app has:
 The preview runs a `spidder dev` of its own, on a free port, so it does
 not get in the way of one you run yourself. Closing the panel stops it.
 
+## What each value updates
+
+Above each component, and each value in it that can change, a line says
+what the value writes on the page when it changes:
+
+```text
+Counter: 1 live value · 1 wire · 1 node built once
+@component
+def Counter():
+    count → text in <button>
+    count, set_count = state(0)
+    return button(f"{count}", on_click=lambda: set_count(count + 1))
+```
+
+(The first and fourth lines are the ones the editor adds, in small grey type.)
+
+Click a value's line to see each place it writes. That is all that
+happens when it changes: spidder decides it when it compiles, so no
+component runs again and nothing is compared. A value that writes
+nothing says so (`not used`, `never read`, or only read by event
+handlers).
+
+The lines come from `spidder explain`, run when a component file is
+opened or saved. While you type, each stays above the line it was on.
+They need spidder 0.13.0 or later; the `spidder.codeLens` setting turns
+them off.
+
 ## Problems as you save
 
 When you open or save a file of a spidder app, the extension runs
@@ -148,6 +175,7 @@ how to fix it.
 |---|---|---|
 | `spidder.path` | empty | The `spidder` command to run. A relative path starts from the workspace folder. |
 | `spidder.checkOnSave` | `true` | Check when a file is opened or saved. Off, the Check app command still works. |
+| `spidder.codeLens` | `true` | Show above each component and value what it updates. |
 
 ## Good to know
 
