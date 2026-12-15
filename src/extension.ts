@@ -13,6 +13,7 @@ import { findApp, importsSpidder, planCheck, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
 import { fixFor, NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
 import { Lenses } from "./lenses.ts";
+import { Tailwind } from "./tailwind.ts";
 import { Preview } from "./preview.ts";
 import { Start } from "./start.ts";
 import { Tests } from "./testing.ts";
@@ -25,6 +26,7 @@ export interface Api {
   preview: Preview;
   start: Start;
   lenses: Lenses;
+  tailwind: Tailwind;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
@@ -34,11 +36,13 @@ export function activate(context: vscode.ExtensionContext): Api {
   const preview = new Preview(checker.log, spidderFor);
   const start = new Start(context.globalState, checker.log, spidderFor, preview);
   const lenses = new Lenses(checker.log, spidderFor);
+  const tailwind = new Tailwind(checker.log);
   context.subscriptions.push(
     checker,
     tests,
     preview,
     lenses,
+    tailwind,
     vscode.workspace.registerTextDocumentContentProvider(EXPLAIN_SCHEME, explanations),
     vscode.languages.registerCodeActionsProvider({ scheme: "file", language: "python" }, checker, {
       providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
@@ -91,7 +95,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   // The ▶ beside each test shows once its file is known: find them all.
   tests.discover();
   start.openJustMade();
-  return { tests, preview, start, lenses };
+  return { tests, preview, start, lenses, tailwind };
 }
 
 /** The preview button shows in the title bar of a file of a spidder app. */

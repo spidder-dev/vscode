@@ -81,6 +81,36 @@ opened or saved. While you type, each stays above the line it was on.
 They need spidder 0.13.0 or later; the `spidder.codeLens` setting turns
 them off.
 
+## Tailwind classes
+
+In `className="..."`, the extension completes Tailwind classes as you
+type. Colours show a swatch (all but the accent's mixed shades), and the
+selected class shows its CSS.
+Hover over a class to see its CSS too:
+
+```css
+.px-4 {
+  padding-inline: calc(var(--spacing) * 4);
+}
+/* --spacing: 0.25rem */
+```
+
+It completes variants (`hover:`, `md:`, `dark:`) and opacity after a
+`/` (`bg-red-500/50`). Any string in the value counts, so both sides of
+`"p-2" if small else "p-4"` complete.
+
+The classes come from Tailwind itself: version 4.3.5, the one spidder
+builds with, with spidder's theme. That theme adds `accent` and its shades
+(`bg-accent`, `text-accent-ink`) and spidder.ui's animations
+(`animate-spidder-dots`). If your app sets `accent` in `pyproject.toml`,
+`bg-accent` shows your colour. Tailwind is bundled with the extension and
+loads the first time you complete a class, so it works without spidder
+installed and without a network.
+
+The list opens after a quote, a space, `:`, `-` or `/`. Elsewhere in a
+class, press `Ctrl+Space`. The `spidder.tailwind` setting turns this off,
+for example if you use Tailwind's own extension.
+
 ## Problems as you save
 
 When you open or save a file of a spidder app, the extension runs
@@ -184,6 +214,7 @@ how to fix it.
 | `spidder.path` | empty | The `spidder` command to run. A relative path starts from the workspace folder. |
 | `spidder.checkOnSave` | `true` | Check when a file is opened or saved. Off, the Check app command still works. |
 | `spidder.codeLens` | `true` | Show above each component and value what it updates. |
+| `spidder.tailwind` | `true` | Complete Tailwind classes in `className`, and show their CSS on hover. |
 
 ## Good to know
 
@@ -218,4 +249,5 @@ instead. On Linux without a display, run it under `xvfb-run -a`.
 
 ## License
 
-MIT
+MIT. The extension includes Tailwind CSS (MIT, Tailwind Labs, Inc.); its
+licence ships beside it as `dist/tailwind-LICENSE`.
