@@ -4,6 +4,19 @@
 shows spidder's errors and warnings in your code as you save, and runs
 `spidder dev`, `build` and `explain` from the editor.
 
+## Install
+
+In VS Code, open the Extensions view (Ctrl+Shift+X, or Cmd+Shift+X on a
+Mac), search for spidder and install it, or run:
+
+```sh
+code --install-extension spidder.spidder
+```
+
+It is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=spidder.spidder).
+For Cursor, VSCodium and other editors that install from Open VSX, it is
+on its way.
+
 It needs spidder 0.10.0 or later, installed in your project's environment
 or on your `PATH`:
 
