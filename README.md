@@ -1,9 +1,9 @@
 # spidder for VS Code
 
 [spidder](https://spidder.in) builds web apps from Python. This extension
-shows spidder's errors and warnings in your code as you save, runs your
-tests with a click, and runs `spidder dev`, `build` and `explain` from the
-editor.
+shows spidder's errors and warnings in your code as you save, shows your
+app beside the code as you work on it, runs your tests with a click, and
+runs `spidder dev`, `build` and `explain` from the editor.
 
 ## Install
 
@@ -49,6 +49,23 @@ Only spidder code is checked:
 
 A Flask or Django file beside your app is left alone.
 
+## Preview
+
+Click the preview button in the title bar of a file of your app (or run
+spidder: Open preview) to see the app in a panel beside the code. Save a
+file and the preview updates; if the app does not compile, the preview
+shows the error until you fix it.
+
+The bar above the app has:
+
+- **Reload**, to load the app again from the start;
+- **Full**, **Tablet** and **Phone**, to see it as wide as the panel, 768
+  or 390 pixels wide;
+- **Open in browser**, to open the same app in your own browser.
+
+The preview runs a `spidder dev` of its own, on a free port, so it does
+not get in the way of one you run yourself. Closing the panel stops it.
+
 ## Tests
 
 The extension finds the tests of your app, the `def test_` functions in
@@ -78,6 +95,7 @@ spidder:
 |---|---|
 | spidder: Start dev server | `spidder dev` in a terminal: your app at http://127.0.0.1:8000, reloading as you save |
 | spidder: Build | `spidder build` in a terminal: `dist/`, ready to put online |
+| spidder: Open preview | Your app in a panel beside the code, updated as you save |
 | spidder: Explain this file | `spidder explain` beside the file: what each value of each component updates |
 | spidder: Check app | Checks every spidder app open or in the workspace now, and opens the Problems panel |
 | spidder: Run tests | Runs every test in the workspace, and opens the Testing view |

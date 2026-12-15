@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Preview: your app in a panel beside the code, updated as you save, with
+  Reload, Full, Tablet and Phone widths, and Open in browser. It runs a
+  `spidder dev` of its own, which closing the panel stops.
 - Tests: the `def test_` functions of `test_*.py` and `*_test.py` files
   that import `spidder.testing` are listed in the Testing view, with a ▶
   beside each to run it with `spidder test`. A failure shows at the line

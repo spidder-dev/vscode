@@ -1,7 +1,7 @@
 {
   "name": "spidder",
   "displayName": "spidder",
-  "description": "Errors and warnings in spidder apps, underlined as you save; your tests in the Testing view, run with a click; and commands to run, build and explain apps.",
+  "description": "Errors and warnings in spidder apps, underlined as you save; a live preview of your app beside the code; your tests in the Testing view, run with a click; and commands to run, build and explain apps.",
   "version": "0.1.0",
   "publisher": "spidder",
   "license": "MIT",
@@ -61,6 +61,12 @@
         "category": "spidder"
       },
       {
+        "command": "spidder.preview",
+        "title": "Open preview",
+        "category": "spidder",
+        "icon": "$(open-preview)"
+      },
+      {
         "command": "spidder.test",
         "title": "Run tests",
         "category": "spidder",
@@ -82,6 +88,13 @@
         {
           "command": "spidder.testFile",
           "when": "editorLangId == python"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "spidder.preview",
+          "when": "spidder.previewable",
+          "group": "navigation"
         }
       ]
     },

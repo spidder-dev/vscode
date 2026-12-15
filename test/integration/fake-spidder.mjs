@@ -6,8 +6,12 @@
 // `test --json [FILE...] [-k A or B]` runs the `def test_` functions of test
 // files that import spidder.testing: one fails at a line marked FAIL_HERE,
 // and `def name(:` does not compile, with the messages spidder gives.
+// `dev [--port N] [--allow-host NAME]` serves a page on 127.0.0.1, answering
+// localhost names (and NAME) only, and says where as spidder does; it
+// prints each request it answers, which spidder does not.
 
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
 
 const [command, ...args] = process.argv.slice(2);
@@ -20,7 +24,26 @@ function pythonFiles(folder) {
   });
 }
 
-if (command === "check" && args[0] === "--json") {
+if (command === "dev") {
+  const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
+  const port = Number(option("--port") ?? 8000);
+  const allowed = option("--allow-host");
+  const server = http.createServer((request, response) => {
+    const host = (request.headers.host ?? "").replace(/:\d+$/, "");
+    if (!["localhost", "127.0.0.1", allowed].includes(host)) {
+      response.writeHead(403, { "Content-Type": "text/plain" }).end("localhost only");
+      return;
+    }
+    // What asked: "iframe" when it is the preview's frame.
+    console.log(`GET ${request.url} (${request.headers["sec-fetch-dest"] ?? "no destination"})`);
+    response.writeHead(200, { "Content-Type": "text/html" });
+    response.end(`<!doctype html><title>spidder dev</title><div id="app">stand-in for ${process.cwd()}</div>`);
+  });
+  server.listen(port, "127.0.0.1", () => {
+    console.log(`serving app.py at http://127.0.0.1:${server.address().port}/`);
+    console.log("watching for changes; press Ctrl+C to stop");
+  });
+} else if (command === "check" && args[0] === "--json") {
   const files = pythonFiles(process.cwd()).map((file) => path.relative(process.cwd(), file)).sort();
   const problems = [];
   for (const file of files) {
