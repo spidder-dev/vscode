@@ -78,6 +78,13 @@ test("spidder is found in the project's environment before the PATH", () => {
   const exists = (file: string) => found.has(file);
   // From a sub-folder, up to the workspace.
   assert.equal(findSpidder(path.join(work, "shop"), work, "", exists), path.join(work, ".venv", bin));
+  // And above it: the quick start's .venv is in the folder of your projects,
+  // and you may open just one project.
+  assert.equal(findSpidder(path.join(work, "shop"), path.join(work, "shop"), "", exists), path.join(work, ".venv", bin));
+  // The nearest wins.
+  found.add(path.join(work, "shop", "venv", bin));
+  assert.equal(findSpidder(path.join(work, "shop", "pages"), work, "", exists), path.join(work, "shop", "venv", bin));
+  found.delete(path.join(work, "shop", "venv", bin));
   // A setting wins, relative to the workspace.
   assert.equal(findSpidder(work, work, "tools/spidder", exists), path.join(work, "tools", "spidder"));
   // Nothing found: the PATH.

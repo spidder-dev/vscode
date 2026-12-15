@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- spidder is found in a `.venv` above the folder you have open, as the
+  quick start makes it, not only in the open folder.
 - Get started: a walkthrough to install spidder, make an app, preview,
   check and test it.
 - New app: runs `spidder new` where you choose, and opens the app with
