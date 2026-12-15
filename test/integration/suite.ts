@@ -174,9 +174,80 @@ test("a test file that does not compile says where, at each test", async () => {
   await edit(TESTS, "def test_starts_at_zero(:", "def test_starts_at_zero():");
 });
 
+async function preview() {
+  const extension = vscode.extensions.getExtension("spidder.spidder");
+  assert.ok(extension, "the extension is installed");
+  return (await extension.activate()).preview;
+}
+
+const previewTab = () =>
+  vscode.window.tabGroups.all
+    .flatMap((group) => group.tabs)
+    .find((tab) => tab.input instanceof vscode.TabInputWebview && tab.label.startsWith("Preview"));
+
+test("the preview shows the app beside the code, served by a spidder dev of its own", async () => {
+  const panel = await preview();
+  await vscode.window.showTextDocument(file("app/app.py"));
+  await vscode.commands.executeCommand("spidder.preview");
+  const running = await until("the server", () => panel.current?.kind === "running" && panel.current, 30_000);
+  assert.equal(running.cwd, path.join(workspace(), "app"));
+  assert.equal(running.args[0], "dev");
+  assert.ok(running.args.includes("--port"), running.args.join(" "));
+  assert.notEqual(running.args[running.args.indexOf("--port") + 1], "8000");
+  assert.equal(previewTab()?.label, "Preview: app");
+  const page = await (await fetch(running.kind === "running" ? running.url : "")).text();
+  assert.match(page, /<title>spidder dev<\/title>/);
+  assert.match(page, /id="app"/);
+  if (!process.env.SPIDDER_REAL) {
+    // The stand-in prints what asks for a page: the panel's frame did.
+    await until("the frame to load the app", () => panel.current?.output.includes("GET / (iframe)"));
+  }
+});
+
+test("opening the preview again keeps its server", async () => {
+  const panel = await preview();
+  const before = panel.current;
+  assert.ok(before?.kind === "running");
+  await vscode.window.showTextDocument(file("app/app.py"));
+  await vscode.commands.executeCommand("spidder.preview");
+  assert.equal(panel.current?.pid, before.pid);
+});
+
+test("a server that stops says so in the preview, and starts again", async () => {
+  const panel = await preview();
+  const pid = panel.current?.pid;
+  assert.ok(pid);
+  process.kill(pid);
+  const stopped = await until("it to stop", () => panel.current?.kind === "stopped" && panel.current);
+  assert.match(stopped.kind === "stopped" ? stopped.why : "", /spidder dev stopped/);
+  await vscode.window.showTextDocument(file("app/app.py"));
+  await vscode.commands.executeCommand("spidder.preview");
+  const again = await until("it to run again", () => panel.current?.kind === "running" && panel.current, 30_000);
+  assert.notEqual(again.pid, pid);
+});
+
+test("closing the preview stops its server", async () => {
+  const panel = await preview();
+  const running = panel.current;
+  assert.ok(running?.kind === "running");
+  const tab = previewTab();
+  assert.ok(tab);
+  await vscode.window.tabGroups.close(tab);
+  await until("the panel to go", () => panel.current === undefined);
+  let answered = true;
+  for (let i = 0; i < 50 && answered; i++) {
+    answered = await fetch(running.url).then(
+      () => true,
+      () => false,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.ok(!answered, "the server stopped");
+});
+
 test("the commands are there", async () => {
   const commands = await vscode.commands.getCommands(true);
-  for (const name of ["spidder.check", "spidder.dev", "spidder.build", "spidder.explain", "spidder.test", "spidder.testFile"]) {
+  for (const name of ["spidder.check", "spidder.dev", "spidder.build", "spidder.explain", "spidder.preview", "spidder.test", "spidder.testFile"]) {
     assert.ok(commands.includes(name), name);
   }
 });

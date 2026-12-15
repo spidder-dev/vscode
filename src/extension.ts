@@ -1,7 +1,7 @@
 // The spidder extension: runs `spidder check --json` when a file of a
 // spidder app is opened or saved, and underlines what it finds; shows the
-// app's tests in the Testing view and runs them; adds commands to start the
-// dev server, build, and explain a file.
+// app's tests in the Testing view and runs them; shows the app in a preview
+// panel; adds commands to start the dev server, build, and explain a file.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -10,6 +10,7 @@ import * as vscode from "vscode";
 import { findApp, importsSpidder, planCheck, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
 import { NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
+import { Preview } from "./preview.ts";
 import { Tests } from "./testing.ts";
 
 const EXPLAIN_SCHEME = "spidder-explain";
@@ -17,19 +18,25 @@ const EXPLAIN_SCHEME = "spidder-explain";
 /** What the extension gives its own integration tests. */
 export interface Api {
   tests: Tests;
+  preview: Preview;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
   const checker = new Checker();
   const explanations = new Explanations();
   const tests = new Tests(checker.log, spidderFor);
+  const preview = new Preview(checker.log, spidderFor);
   context.subscriptions.push(
     checker,
     tests,
+    preview,
     vscode.workspace.registerTextDocumentContentProvider(EXPLAIN_SCHEME, explanations),
     vscode.workspace.onDidSaveTextDocument((document) => checker.documentChanged(document)),
     vscode.workspace.onDidOpenTextDocument((document) => checker.documentOpened(document)),
-    vscode.window.onDidChangeActiveTextEditor(() => checker.showStatus()),
+    vscode.window.onDidChangeActiveTextEditor(() => {
+      checker.showStatus();
+      showPreviewButton();
+    }),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("spidder")) {
         checker.configurationChanged();
@@ -39,6 +46,16 @@ export function activate(context: vscode.ExtensionContext): Api {
     vscode.commands.registerCommand("spidder.dev", () => runInTerminal("dev")),
     vscode.commands.registerCommand("spidder.build", () => runInTerminal("build")),
     vscode.commands.registerCommand("spidder.explain", () => explanations.show(checker.log)),
+    vscode.commands.registerCommand("spidder.preview", () => {
+      const where = target();
+      if (!where) {
+        vscode.window.showWarningMessage(
+          "spidder: open a file of a spidder app first, or a folder made with `spidder new`, to preview it.",
+        );
+        return;
+      }
+      return preview.open(where);
+    }),
     vscode.commands.registerCommand("spidder.test", () => tests.runAll()),
     vscode.commands.registerCommand("spidder.testFile", () => {
       const document = vscode.window.activeTextEditor?.document;
@@ -53,9 +70,20 @@ export function activate(context: vscode.ExtensionContext): Api {
     checker.documentOpened(document);
   }
   checker.showStatus();
+  showPreviewButton();
   // The ▶ beside each test shows once its file is known: find them all.
   tests.discover();
-  return { tests };
+  return { tests, preview };
+}
+
+/** The preview button shows in the title bar of a file of a spidder app. */
+function showPreviewButton(): void {
+  const document = vscode.window.activeTextEditor?.document;
+  const previewable =
+    document?.uri.scheme === "file" &&
+    document.languageId === "python" &&
+    (findApp(document.fileName) !== undefined || importsSpidder(document.getText()));
+  vscode.commands.executeCommand("setContext", "spidder.previewable", previewable);
 }
 
 export function deactivate(): void {}
