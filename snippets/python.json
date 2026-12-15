@@ -41,5 +41,35 @@
       "    )",
       "$0"
     ]
+  },
+  "spidder test": {
+    "prefix": [
+      "test",
+      "spidder-test"
+    ],
+    "description": "A spidder test: put a component on a page, act on it, and assert what it shows.",
+    "body": [
+      "def test_${1:what_it_does}():",
+      "    screen = render(${2:App}())",
+      "    click(screen.find(role=\"button\", name=\"${3:Save}\"))",
+      "    assert screen.has(text=\"${4:Saved}\")",
+      "$0"
+    ]
+  },
+  "spidder test file": {
+    "prefix": "spidder-test-file",
+    "description": "A spidder test file: its imports, and a first test. Name the file test_*.py.",
+    "body": [
+      "from spidder.testing import click, render",
+      "",
+      "from ${1:components.counter} import ${2:Counter}",
+      "",
+      "",
+      "def test_${3:counts_clicks}():",
+      "    screen = render(${2:Counter}())",
+      "    click(screen.find(role=\"button\", name=\"${4:Click me}\"))",
+      "    assert screen.has(text=\"${5:1}\")",
+      "$0"
+    ]
   }
 }

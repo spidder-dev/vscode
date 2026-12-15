@@ -1,8 +1,9 @@
 # spidder for VS Code
 
 [spidder](https://spidder.in) builds web apps from Python. This extension
-shows spidder's errors and warnings in your code as you save, and runs
-`spidder dev`, `build` and `explain` from the editor.
+shows spidder's errors and warnings in your code as you save, runs your
+tests with a click, and runs `spidder dev`, `build` and `explain` from the
+editor.
 
 ## Install
 
@@ -13,9 +14,9 @@ Mac), search for spidder and install it, or run:
 code --install-extension spidder.spidder
 ```
 
-It is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=spidder.spidder).
-For Cursor, VSCodium and other editors that install from Open VSX, it is
-on its way.
+It is on the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=spidder.spidder),
+and on [Open VSX](https://open-vsx.org/extension/spidder/spidder) for
+Cursor, VSCodium and other editors that install from there.
 
 It needs spidder 0.10.0 or later, installed in your project's environment
 or on your `PATH`:
@@ -48,6 +49,26 @@ Only spidder code is checked:
 
 A Flask or Django file beside your app is left alone.
 
+## Tests
+
+The extension finds the tests of your app, the `def test_` functions in
+`test_*.py` and `*_test.py` files that import `spidder.testing`, and lists
+them in the Testing view (the flask in the Activity Bar). Each test has a
+▶ beside its `def`: click it to run that test. In the Testing view, the ▶
+beside a file runs all its tests, and the one at the top runs them all. They run with `spidder test`, in a browser with no window.
+
+A test that passes gets a tick. A test that fails gets a cross, and the
+line that failed shows what was asserted and what it found, where it
+failed. A test file that does not compile shows the error at its line.
+The whole run is in the Test Results panel.
+
+Right-click a ▶ and choose Run in your browser (or Debug Test) to open
+the tests in your own browser, with `spidder test --open`: see the page
+each test makes, and reload to run them again.
+
+A new test shows as you type its `def`, before you save. Tests need
+spidder 0.11.0 or later; `calls()` and `wait()` need 0.12.0.
+
 ## Commands
 
 Open the Command Palette (Ctrl+Shift+P, or Cmd+Shift+P on a Mac) and type
@@ -59,6 +80,8 @@ spidder:
 | spidder: Build | `spidder build` in a terminal: `dist/`, ready to put online |
 | spidder: Explain this file | `spidder explain` beside the file: what each value of each component updates |
 | spidder: Check app | Checks every spidder app open or in the workspace now, and opens the Problems panel |
+| spidder: Run tests | Runs every test in the workspace, and opens the Testing view |
+| spidder: Run tests in this file | Saves the file and runs its tests |
 
 ## Snippets
 
@@ -69,6 +92,8 @@ spidder:
 | `fetch` | `data, loading, error, reload = fetch("/api/items")` |
 | `router` | Pages: `Router({"/": Home, "/about": About})` |
 | `spidder-app` | A whole app to start from: a counter |
+| `test` | A test: render a component, click, assert what it shows |
+| `spidder-test-file` | A test file: its imports and a first test |
 
 ## Which spidder it runs
 
