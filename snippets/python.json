@@ -1,0 +1,45 @@
+{
+  "spidder component": {
+    "prefix": ["component", "@component"],
+    "description": "A spidder component: a function that returns its view.",
+    "body": [
+      "@component",
+      "def ${1:Name}(${2}):",
+      "    return div(${3:\"Hello\"}${4:, className=\"${5:p-4}\"})",
+      "$0"
+    ]
+  },
+  "spidder state": {
+    "prefix": "state",
+    "description": "A value of this component that updates what shows it when it is set.",
+    "body": "${1:count}, set_${1:count} = state(${2:0})$0"
+  },
+  "spidder fetch": {
+    "prefix": "fetch",
+    "description": "Data from a URL: the data, whether it is loading, the error, and a function to fetch it again.",
+    "body": "${1:data}, loading, error, reload = fetch(\"${2:/api/items}\")$0"
+  },
+  "spidder router": {
+    "prefix": "router",
+    "description": "Pages: one component for each path.",
+    "body": "return Router({\"/\": ${1:Home}, \"/${2:about}\": ${3:About}})$0"
+  },
+  "spidder app": {
+    "prefix": "spidder-app",
+    "description": "A spidder app to start from: a counter.",
+    "body": [
+      "from spidder import component, state, div, h1, button",
+      "",
+      "",
+      "@component",
+      "def ${1:App}():",
+      "    count, set_count = state(0)",
+      "    return div(",
+      "        h1(f\"Clicked {count} times\", className=\"text-2xl font-bold\"),",
+      "        button(\"Click\", on_click=lambda: set_count(count + 1), className=\"rounded bg-black px-3 py-1 text-white\"),",
+      "        className=\"flex flex-col items-start gap-4 p-8\",",
+      "    )",
+      "$0"
+    ]
+  }
+}
