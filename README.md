@@ -1,0 +1,112 @@
+# spidder for VS Code
+
+[spidder](https://spidder.in) builds web apps from Python. This extension
+shows spidder's errors and warnings in your code as you save, and runs
+`spidder dev`, `build` and `explain` from the editor.
+
+It needs spidder 0.10.0 or later, installed in your project's environment
+or on your `PATH`:
+
+```sh
+pip install -U spidder
+```
+
+## Problems as you save
+
+When you open or save a file of a spidder app, the extension runs
+`spidder check` and underlines each error and warning where it is. They
+are listed in the Problems panel too, with what kind of problem each is
+(`unknown-name`, `unknown-prop`).
+
+The whole app is checked, not just the file you saved: the entry file and
+every file it imports. Break a component in `components/card.py`, save
+`app.py`, and the error shows in `card.py`. When you fix it, it goes.
+
+The status bar shows what the check of the open file's app found: a tick,
+or the number of errors. Click it to open the Problems panel.
+
+Only spidder code is checked:
+
+- a file of a spidder app: a folder whose `pyproject.toml` has a
+  `[tool.spidder]` section, as `spidder new` makes, from the folder of its
+  entry file down;
+- any other Python file that imports spidder (`from spidder import ...`),
+  on its own.
+
+A Flask or Django file beside your app is left alone.
+
+## Commands
+
+Open the Command Palette (Ctrl+Shift+P, or Cmd+Shift+P on a Mac) and type
+spidder:
+
+| Command | What it does |
+|---|---|
+| spidder: Start dev server | `spidder dev` in a terminal: your app at http://127.0.0.1:8000, reloading as you save |
+| spidder: Build | `spidder build` in a terminal: `dist/`, ready to put online |
+| spidder: Explain this file | `spidder explain` beside the file: what each value of each component updates |
+| spidder: Check app | Checks every spidder app open or in the workspace now, and opens the Problems panel |
+
+## Snippets
+
+| Type | For |
+|---|---|
+| `component` | A component |
+| `state` | `count, set_count = state(0)` |
+| `fetch` | `data, loading, error, reload = fetch("/api/items")` |
+| `router` | Pages: `Router({"/": Home, "/about": About})` |
+| `spidder-app` | A whole app to start from: a counter |
+
+## Which spidder it runs
+
+The first of:
+
+1. the `spidder.path` setting;
+2. `spidder` in a `.venv`, `venv` or `env` folder in the app's folder or a
+   folder above it, up to the workspace folder;
+3. `spidder` on your `PATH`.
+
+If it finds none, or finds one older than 0.10.0, it says so once, with
+how to fix it.
+
+## Settings
+
+| Setting | Default | |
+|---|---|---|
+| `spidder.path` | empty | The `spidder` command to run. A relative path starts from the workspace folder. |
+| `spidder.checkOnSave` | `true` | Check when a file is opened or saved. Off, the Check app command still works. |
+
+## Good to know
+
+- It checks the file as saved, not as you type. Checking as you type
+  comes later, with a language server.
+- It reports what spidder finds. Python's own type errors are Pylance's
+  job, and it does them alongside this extension.
+- A file the app does not import is not part of the app, so it is checked
+  only if it imports spidder itself.
+- Nothing leaves your computer. The extension runs spidder on your files
+  and collects no data.
+
+## Links
+
+- [spidder's docs](https://spidder.in/docs)
+- [Report a problem with the extension](https://github.com/spidder-dev/vscode/issues)
+
+## Development
+
+```sh
+npm ci
+npm run typecheck
+npm test                     # unit tests, in Node
+npm run test:integration     # in VS Code, with a stand-in spidder
+SPIDDER_REAL=/path/to/spidder npm run test:integration   # with a real one
+npm run package              # spidder-0.1.0.vsix
+```
+
+`npm run test:integration` downloads VS Code the first time; set
+`VSCODE_PATH` to the `code` executable of an installed one to use that
+instead. On Linux without a display, run it under `xvfb-run -a`.
+
+## License
+
+MIT

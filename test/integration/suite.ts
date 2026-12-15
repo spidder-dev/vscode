@@ -1,0 +1,130 @@
+// The integration tests, run inside VS Code by run.mjs on a copy of
+// fixture/. Each test waits for what the extension shows, as a person would.
+
+import assert from "node:assert/strict";
+import * as path from "node:path";
+import * as vscode from "vscode";
+
+const tests: [string, () => Promise<void>][] = [];
+const test = (name: string, body: () => Promise<void>) => tests.push([name, body]);
+
+function workspace(): string {
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  assert.ok(folder, "a workspace is open");
+  return folder.uri.fsPath;
+}
+
+const file = (relative: string) => vscode.Uri.file(path.join(workspace(), relative));
+const spidderOnes = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).filter((d) => d.source === "spidder");
+
+/** Wait until `ready()` holds, or fail after `ms` with `what`. */
+async function until<T>(what: string, ready: () => T | undefined | false, ms = 20_000): Promise<T> {
+  const start = Date.now();
+  for (;;) {
+    const value = ready();
+    if (value) {
+      return value;
+    }
+    if (Date.now() - start > ms) {
+      throw new Error(`timed out waiting for ${what}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
+/** Open `relative`, replace `from` with `to`, and save. */
+async function edit(relative: string, from: string, to: string): Promise<vscode.TextEditor> {
+  const editor = await vscode.window.showTextDocument(file(relative));
+  const text = editor.document.getText();
+  const at = text.indexOf(from);
+  assert.ok(at >= 0, `${from} is in ${relative}`);
+  await editor.edit((builder) =>
+    builder.replace(new vscode.Range(editor.document.positionAt(at), editor.document.positionAt(at + from.length)), to),
+  );
+  assert.ok(await editor.document.save(), "saved");
+  return editor;
+}
+
+test("a clean app shows no problems once checked", async () => {
+  await vscode.window.showTextDocument(file("app/app.py"));
+  // The check of a clean app clears what is there: wait for it to run once
+  // by breaking and fixing the file.
+  await edit("app/app.py", 'f"{count}"', 'f"{coutn}"');
+  await until("the error", () => spidderOnes(file("app/app.py")).length === 1);
+  await edit("app/app.py", 'f"{coutn}"', 'f"{count}"');
+  await until("the error to clear", () => spidderOnes(file("app/app.py")).length === 0);
+});
+
+test("an error is underlined where it is, with its code", async () => {
+  await edit("app/app.py", 'f"{count}"', 'f"{coutn}"');
+  const [diagnostic] = await until("the error", () => {
+    const found = spidderOnes(file("app/app.py"));
+    return found.length === 1 && found;
+  });
+  // `    return button(f"{coutn}"`: line 8, columns 22 to 27, 1-based.
+  assert.deepEqual(
+    [diagnostic.range.start.line, diagnostic.range.start.character, diagnostic.range.end.character],
+    [7, 21, 26],
+  );
+  assert.equal(diagnostic.severity, vscode.DiagnosticSeverity.Error);
+  assert.equal(diagnostic.code, "unknown-name");
+  assert.match(diagnostic.message, /`coutn` is not defined/);
+  await edit("app/app.py", 'f"{coutn}"', 'f"{count}"');
+  await until("the error to clear", () => spidderOnes(file("app/app.py")).length === 0);
+});
+
+test("an error in an imported file shows when the app is saved, at the right column after an emoji", async () => {
+  await edit("app/parts/card.py", "return div(title)", 'return div("😀", coutn)');
+  const [diagnostic] = await until("the error in card.py", () => {
+    const found = spidderOnes(file("app/parts/card.py"));
+    return found.length === 1 && found;
+  });
+  // `    return div("😀", coutn)`: `coutn` is the 21st character, and the
+  // emoji before it is two UTF-16 code units, so it starts at 21, not 20.
+  assert.equal(diagnostic.range.start.character, 21);
+  assert.equal(diagnostic.range.end.character, 26);
+  await edit("app/parts/card.py", 'return div("😀", coutn)', "return div(title)");
+  await until("the error to clear", () => spidderOnes(file("app/parts/card.py")).length === 0);
+});
+
+test("a Python file that is not spidder code is never checked", async () => {
+  await edit("plain/other.py", "coutn = 1", "coutn = 2");
+  await vscode.commands.executeCommand("spidder.check");
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.deepEqual(spidderOnes(file("plain/other.py")), []);
+});
+
+test("explain shows the file's components beside it", async () => {
+  await vscode.window.showTextDocument(file("app/app.py"));
+  await vscode.commands.executeCommand("spidder.explain");
+  const shown = await until("the explanation", () =>
+    vscode.window.visibleTextEditors.find((editor) => editor.document.uri.scheme === "spidder-explain"),
+  );
+  const text = shown.document.getText();
+  assert.match(text, /Counter/);
+  assert.match(text, /App/);
+});
+
+test("the commands are there", async () => {
+  const commands = await vscode.commands.getCommands(true);
+  for (const name of ["spidder.check", "spidder.dev", "spidder.build", "spidder.explain"]) {
+    assert.ok(commands.includes(name), name);
+  }
+});
+
+export async function run(): Promise<void> {
+  const failed: string[] = [];
+  for (const [name, body] of tests) {
+    try {
+      await body();
+      console.log(`  ✔ ${name}`);
+    } catch (error) {
+      failed.push(name);
+      console.log(`  ✖ ${name}\n    ${error instanceof Error ? (error.stack ?? error.message) : error}`);
+    }
+  }
+  console.log(`${tests.length - failed.length} of ${tests.length} passed (spidder: ${process.env.SPIDDER_REAL || "stand-in"})`);
+  if (failed.length > 0) {
+    throw new Error(`${failed.length} failed`);
+  }
+}

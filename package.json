@@ -1,0 +1,108 @@
+{
+  "name": "spidder",
+  "displayName": "spidder",
+  "description": "Errors and warnings in spidder apps, underlined as you save, and commands to run, build and explain them.",
+  "version": "0.1.0",
+  "publisher": "spidder",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "homepage": "https://spidder.in",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/spidder-dev/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/spidder-dev/vscode/issues"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Linters",
+    "Programming Languages",
+    "Snippets"
+  ],
+  "keywords": [
+    "spidder",
+    "python",
+    "ui",
+    "web",
+    "tailwind"
+  ],
+  "activationEvents": [
+    "onLanguage:python",
+    "workspaceContains:pyproject.toml"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "spidder.check",
+        "title": "Check app",
+        "category": "spidder"
+      },
+      {
+        "command": "spidder.dev",
+        "title": "Start dev server",
+        "category": "spidder"
+      },
+      {
+        "command": "spidder.build",
+        "title": "Build",
+        "category": "spidder"
+      },
+      {
+        "command": "spidder.explain",
+        "title": "Explain this file",
+        "category": "spidder"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "spidder.explain",
+          "when": "editorLangId == python"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "spidder",
+      "properties": {
+        "spidder.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The `spidder` command to run. Leave it empty to use the project's `.venv` or `venv`, then `spidder` on your `PATH`. A relative path starts from the workspace folder.",
+          "scope": "machine-overridable"
+        },
+        "spidder.checkOnSave": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Run `spidder check` when a file of a spidder app is opened or saved, and underline what it finds."
+        }
+      }
+    },
+    "snippets": [
+      {
+        "language": "python",
+        "path": "./snippets/python.json"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node18 --minify",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/unit/*.test.ts\"",
+    "pretest:integration": "npm run build && esbuild test/integration/suite.ts --bundle --outfile=dist/test/suite.js --external:vscode --format=cjs --platform=node --target=node18",
+    "test:integration": "node test/integration/run.mjs",
+    "package": "npm run build && vsce package --no-dependencies",
+    "vscode:prepublish": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "1.85.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}
