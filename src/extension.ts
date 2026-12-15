@@ -1,6 +1,7 @@
 // The spidder extension: runs `spidder check --json` when a file of a
-// spidder app is opened or saved, and underlines what it finds; adds
-// commands to start the dev server, build, and explain a file.
+// spidder app is opened or saved, and underlines what it finds; shows the
+// app's tests in the Testing view and runs them; adds commands to start the
+// dev server, build, and explain a file.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -9,14 +10,22 @@ import * as vscode from "vscode";
 import { findApp, importsSpidder, planCheck, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
 import { NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
+import { Tests } from "./testing.ts";
 
 const EXPLAIN_SCHEME = "spidder-explain";
 
-export function activate(context: vscode.ExtensionContext): void {
+/** What the extension gives its own integration tests. */
+export interface Api {
+  tests: Tests;
+}
+
+export function activate(context: vscode.ExtensionContext): Api {
   const checker = new Checker();
   const explanations = new Explanations();
+  const tests = new Tests(checker.log, spidderFor);
   context.subscriptions.push(
     checker,
+    tests,
     vscode.workspace.registerTextDocumentContentProvider(EXPLAIN_SCHEME, explanations),
     vscode.workspace.onDidSaveTextDocument((document) => checker.documentChanged(document)),
     vscode.workspace.onDidOpenTextDocument((document) => checker.documentOpened(document)),
@@ -30,11 +39,23 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand("spidder.dev", () => runInTerminal("dev")),
     vscode.commands.registerCommand("spidder.build", () => runInTerminal("build")),
     vscode.commands.registerCommand("spidder.explain", () => explanations.show(checker.log)),
+    vscode.commands.registerCommand("spidder.test", () => tests.runAll()),
+    vscode.commands.registerCommand("spidder.testFile", () => {
+      const document = vscode.window.activeTextEditor?.document;
+      if (!document || document.uri.scheme !== "file") {
+        vscode.window.showWarningMessage("spidder: open a test file first.");
+        return;
+      }
+      return document.save().then(() => tests.runAll(document.uri));
+    }),
   );
   for (const document of vscode.workspace.textDocuments) {
     checker.documentOpened(document);
   }
   checker.showStatus();
+  // The ▶ beside each test shows once its file is known: find them all.
+  tests.discover();
+  return { tests };
 }
 
 export function deactivate(): void {}

@@ -3,6 +3,9 @@
 // a .py file under the folder it runs in (as spidder would in the files an
 // app imports), with columns in characters as spidder counts them.
 // `explain FILE` prints the component names in FILE.
+// `test --json [FILE...] [-k A or B]` runs the `def test_` functions of test
+// files that import spidder.testing: one fails at a line marked FAIL_HERE,
+// and `def name(:` does not compile, with the messages spidder gives.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -34,6 +37,45 @@ if (command === "check" && args[0] === "--json") {
   }
   console.log(JSON.stringify({ version: 1, files, problems }));
   process.exit(problems.length > 0 ? 1 : 0);
+} else if (command === "test" && args[0] === "--json") {
+  const rest = args.slice(1);
+  const k = rest.indexOf("-k");
+  const names = k >= 0 ? rest[k + 1].split(" or ") : undefined;
+  const given = k >= 0 ? rest.slice(0, k).concat(rest.slice(k + 2)) : rest;
+  const isTest = (file) => /^(test_.*|.*_test)\.py$/.test(path.basename(file));
+  const files = (given.length > 0 ? given : pythonFiles(process.cwd()).map((f) => path.relative(process.cwd(), f)))
+    .filter((file) => isTest(file) && /^from spidder\.testing import/m.test(fs.readFileSync(file, "utf8")))
+    .sort();
+  for (const file of files) {
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    const bad = lines.findIndex((text) => /^def \w+\(:/.test(text));
+    if (bad >= 0) {
+      const column = lines[bad].indexOf("(:") + 2;
+      console.error(`error: could not parse Python: Expected a parameter or the end of the parameter list\n  --> ${file}:${bad + 1}:${column}`);
+      console.error("error: a test file did not compile, so no test ran");
+      process.exit(2);
+    }
+  }
+  const tests = [];
+  for (const file of files) {
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    lines.forEach((text, index) => {
+      const name = /^def (test_\w*)\(/.exec(text)?.[1];
+      if (!name || (names && !names.some((n) => name.includes(n) || file.includes(n)))) return;
+      let end = index + 1;
+      while (end < lines.length && (lines[end].startsWith(" ") || lines[end] === "") && !/^def /.test(lines[end])) end++;
+      const failing = lines.slice(index, end).findIndex((line) => line.includes("FAIL_HERE"));
+      tests.push(
+        failing < 0
+          ? { file, name, outcome: "passed", ms: 1.0 }
+          : { file, name, outcome: "failed", ms: 1.0, error: "AssertionError", message: "assert '1' == '2'",
+              line: index + failing + 1, code: lines[index + failing].trim() },
+      );
+    });
+  }
+  const failed = tests.filter((t) => t.outcome === "failed").length;
+  console.log(JSON.stringify({ browser: tests.length ? "Stand-in" : "", passed: tests.length - failed, failed, seconds: 0.01, tests }));
+  process.exit(tests.length === 0 ? 5 : failed > 0 ? 1 : 0);
 } else if (command === "explain") {
   const text = fs.readFileSync(args[0], "utf8");
   console.log([...text.matchAll(/^def (\w+)/gm)].map((m) => `${m[1]}\n  (explained)`).join("\n"));

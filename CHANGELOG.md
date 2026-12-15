@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- Tests: the `def test_` functions of `test_*.py` and `*_test.py` files
+  that import `spidder.testing` are listed in the Testing view, with a ▶
+  beside each to run it with `spidder test`. A failure shows at the line
+  that failed, with what was asserted; a test file that does not compile
+  shows the error at its line. Run in your browser runs them with
+  `spidder test --open`. Needs spidder 0.11.0 or later.
+- Commands: Run tests, Run tests in this file.
+- Snippets: `test` and `spidder-test-file`.
+
 ## 0.1.0
 
 The first release.

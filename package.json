@@ -1,7 +1,7 @@
 {
   "name": "spidder",
   "displayName": "spidder",
-  "description": "Errors and warnings in spidder apps, underlined as you save, and commands to run, build and explain them.",
+  "description": "Errors and warnings in spidder apps, underlined as you save; your tests in the Testing view, run with a click; and commands to run, build and explain apps.",
   "version": "0.1.0",
   "publisher": "spidder",
   "license": "MIT",
@@ -20,18 +20,22 @@
   "categories": [
     "Linters",
     "Programming Languages",
-    "Snippets"
+    "Snippets",
+    "Testing"
   ],
   "keywords": [
     "spidder",
     "python",
     "ui",
     "web",
-    "tailwind"
+    "tailwind",
+    "testing"
   ],
   "activationEvents": [
     "onLanguage:python",
-    "workspaceContains:pyproject.toml"
+    "workspaceContains:pyproject.toml",
+    "workspaceContains:**/test_*.py",
+    "workspaceContains:**/*_test.py"
   ],
   "main": "./dist/extension.js",
   "contributes": {
@@ -55,12 +59,28 @@
         "command": "spidder.explain",
         "title": "Explain this file",
         "category": "spidder"
+      },
+      {
+        "command": "spidder.test",
+        "title": "Run tests",
+        "category": "spidder",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "spidder.testFile",
+        "title": "Run tests in this file",
+        "category": "spidder",
+        "icon": "$(run)"
       }
     ],
     "menus": {
       "commandPalette": [
         {
           "command": "spidder.explain",
+          "when": "editorLangId == python"
+        },
+        {
+          "command": "spidder.testFile",
           "when": "editorLangId == python"
         }
       ]

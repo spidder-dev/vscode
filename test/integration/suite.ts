@@ -105,9 +105,78 @@ test("explain shows the file's components beside it", async () => {
   assert.match(text, /App/);
 });
 
+/** What the extension keeps of each test's last run, by test id. */
+type Outcomes = Map<string, { outcome: string; message?: string; line?: number }>;
+
+async function testing(): Promise<{ items: vscode.TestItemCollection; outcomes: Outcomes }> {
+  const extension = vscode.extensions.getExtension("spidder.spidder");
+  assert.ok(extension, "the extension is installed");
+  const api = await extension.activate();
+  return { items: api.tests.controller.items, outcomes: api.tests.outcomes };
+}
+
+const TESTS = "app/tests/test_app.py";
+const testId = (name: string) => `${file(TESTS).toString()}::${name}`;
+
+test("the tests show in the Testing view, each at its def", async () => {
+  const { items } = await testing();
+  const fileItem = await until("the test file", () => items.get(file(TESTS).toString()));
+  const found: [string, number | undefined][] = [];
+  fileItem.children.forEach((child) => found.push([child.label, child.range?.start.line]));
+  assert.deepEqual(found, [
+    ["test_starts_at_zero", 5],
+    ["test_counts_to_two", 10],
+  ]);
+});
+
+test("running a file shows each result, and a failure at its line", async () => {
+  const { outcomes } = await testing();
+  outcomes.clear();
+  await vscode.window.showTextDocument(file(TESTS));
+  await vscode.commands.executeCommand("spidder.testFile");
+  const failed = await until("both results", () => outcomes.size === 2 && outcomes.get(testId("test_counts_to_two")), 60_000);
+  assert.equal(outcomes.get(testId("test_starts_at_zero"))?.outcome, "passed");
+  assert.equal(failed.outcome, "failed");
+  assert.equal(failed.message, "AssertionError: assert '1' == '2'");
+  // `assert ... == "2"`: line 14, 1-based.
+  assert.equal(failed.line, 13);
+});
+
+test("the ▶ beside a test runs that test alone", async () => {
+  const { outcomes } = await testing();
+  outcomes.clear();
+  const editor = await vscode.window.showTextDocument(file(TESTS));
+  editor.selection = new vscode.Selection(5, 6, 5, 6);
+  await vscode.commands.executeCommand("testing.runAtCursor");
+  await until("its result", () => outcomes.get(testId("test_starts_at_zero")), 60_000);
+  assert.deepEqual([...outcomes.keys()], [testId("test_starts_at_zero")]);
+  assert.equal(outcomes.get(testId("test_starts_at_zero"))?.outcome, "passed");
+});
+
+test("a test typed into the file shows before it is saved", async () => {
+  const { items } = await testing();
+  const editor = await vscode.window.showTextDocument(file(TESTS));
+  const end = editor.document.lineAt(editor.document.lineCount - 1).range.end;
+  await editor.edit((builder) => builder.insert(end, "\n\ndef test_typed():\n    pass\n"));
+  await until("the new test", () => items.get(file(TESTS).toString())?.children.get(testId("test_typed")));
+  await vscode.commands.executeCommand("workbench.action.files.revert");
+  await until("it to go", () => !items.get(file(TESTS).toString())?.children.get(testId("test_typed")));
+});
+
+test("a test file that does not compile says where, at each test", async () => {
+  const { outcomes } = await testing();
+  outcomes.clear();
+  await edit(TESTS, "def test_starts_at_zero():", "def test_starts_at_zero(:");
+  await vscode.commands.executeCommand("spidder.testFile");
+  const errored = await until("the error", () => outcomes.get(testId("test_counts_to_two")), 60_000);
+  assert.equal(errored.outcome, "errored");
+  assert.match(errored.message ?? "", /could not parse Python/);
+  await edit(TESTS, "def test_starts_at_zero(:", "def test_starts_at_zero():");
+});
+
 test("the commands are there", async () => {
   const commands = await vscode.commands.getCommands(true);
-  for (const name of ["spidder.check", "spidder.dev", "spidder.build", "spidder.explain"]) {
+  for (const name of ["spidder.check", "spidder.dev", "spidder.build", "spidder.explain", "spidder.test", "spidder.testFile"]) {
     assert.ok(commands.includes(name), name);
   }
 });
