@@ -37,6 +37,23 @@ the preview, the checks as you save, and the tests.
 outside the folder you have open opens in this window or a new one, as
 you choose.
 
+## Preview
+
+Click the preview button in the title bar of a file of your app (or run
+spidder: Open preview) to see the app in a panel beside the code. Save a
+file and the preview updates; if the app does not compile, the preview
+shows the error until you fix it.
+
+The bar above the app has:
+
+- **Reload**, to load the app again from the start;
+- **Full**, **Tablet** and **Phone**, to see it as wide as the panel, 768
+  or 390 pixels wide;
+- **Open in browser**, to open the same app in your own browser.
+
+The preview runs a `spidder dev` of its own, on a free port, so it does
+not get in the way of one you run yourself. Closing the panel stops it.
+
 ## Problems as you save
 
 When you open or save a file of a spidder app, the extension runs
@@ -61,30 +78,14 @@ Only spidder code is checked:
 
 A Flask or Django file beside your app is left alone.
 
-## Preview
-
-Click the preview button in the title bar of a file of your app (or run
-spidder: Open preview) to see the app in a panel beside the code. Save a
-file and the preview updates; if the app does not compile, the preview
-shows the error until you fix it.
-
-The bar above the app has:
-
-- **Reload**, to load the app again from the start;
-- **Full**, **Tablet** and **Phone**, to see it as wide as the panel, 768
-  or 390 pixels wide;
-- **Open in browser**, to open the same app in your own browser.
-
-The preview runs a `spidder dev` of its own, on a free port, so it does
-not get in the way of one you run yourself. Closing the panel stops it.
-
 ## Tests
 
 The extension finds the tests of your app, the `def test_` functions in
 `test_*.py` and `*_test.py` files that import `spidder.testing`, and lists
 them in the Testing view (the flask in the Activity Bar). Each test has a
 ▶ beside its `def`: click it to run that test. In the Testing view, the ▶
-beside a file runs all its tests, and the one at the top runs them all. They run with `spidder test`, in a browser with no window.
+beside a file runs all its tests, and the one at the top runs them all.
+They run with `spidder test`, in a browser with no window.
 
 A test that passes gets a tick. A test that fails gets a cross, and the
 line that failed shows what was asserted and what it found, where it
@@ -172,7 +173,7 @@ npm run typecheck
 npm test                     # unit tests, in Node
 npm run test:integration     # in VS Code, with a stand-in spidder
 SPIDDER_REAL=/path/to/spidder npm run test:integration   # with a real one
-npm run package              # spidder-0.1.0.vsix
+npm run package              # spidder-0.2.0.vsix
 ```
 
 `npm run test:integration` downloads VS Code the first time; set
