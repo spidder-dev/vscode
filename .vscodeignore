@@ -1,5 +1,7 @@
 **
 !dist/extension.js
+!dist/tailwind.js
+!dist/tailwind-LICENSE
 !images/icon.png
 !snippets/**
 !package.json

@@ -435,6 +435,62 @@ test("no lines in a test file, or when the setting is off", async () => {
   await lensesOf("app/app.py");
 });
 
+test("className completes Tailwind classes, with colours and CSS, and shows CSS on hover", async () => {
+  const editor = await edit("app/app.py", 'button(f"{count}",', 'button(f"{count}", className="p-4 bg-re", title="bg-",');
+  const text = editor.document.getText();
+  const at = editor.document.positionAt(text.indexOf('bg-re"') + "bg-re".length);
+  const started = Date.now();
+  const list = await vscode.commands.executeCommand<vscode.CompletionList>(
+    "vscode.executeCompletionItemProvider",
+    editor.document.uri,
+    at,
+    undefined,
+    0,
+  );
+  const took = Date.now() - started;
+  const red = list.items.find((item) => item.label === "bg-red-500");
+  assert.ok(red, `bg-red-500 among ${list.items.length} items (${took} ms)`);
+  assert.equal(red.kind, vscode.CompletionItemKind.Color);
+  assert.equal(red.documentation, "#fb2c36");
+  // It replaces what was typed of the class, and nothing before it.
+  const range = red.range instanceof vscode.Range ? red.range : red.range?.replacing;
+  assert.equal(editor.document.getText(range), "bg-re");
+  // Only the best of the 24,000, so it asks again as more is typed.
+  assert.ok(list.items.length <= 1000 + 400, `${list.items.length} items`);
+  const fresh = await vscode.commands.executeCommand<vscode.CompletionList>(
+    "vscode.executeCompletionItemProvider",
+    editor.document.uri,
+    editor.document.positionAt(text.indexOf('className="') + 'className="'.length),
+  );
+  assert.ok(fresh.isIncomplete, "more as more is typed");
+  assert.ok(fresh.items.some((item) => item.label === "hover:"), "the variants too");
+  // Resolved, a class shows its CSS.
+  const resolved = await vscode.commands.executeCommand<vscode.CompletionList>(
+    "vscode.executeCompletionItemProvider",
+    editor.document.uri,
+    editor.document.positionAt(text.indexOf("p-4") + 3),
+    undefined,
+    1_000_000,
+  );
+  const padding = resolved.items.find((item) => item.label === "p-4");
+  assert.match(String((padding?.documentation as vscode.MarkdownString)?.value), /padding: calc\(var\(--spacing\) \* 4\)/);
+  // Not in another string.
+  const elsewhere = await vscode.commands.executeCommand<vscode.CompletionList>(
+    "vscode.executeCompletionItemProvider",
+    editor.document.uri,
+    editor.document.positionAt(text.indexOf('bg-",') + 3),
+  );
+  assert.ok(!elsewhere.items.some((item) => item.label === "bg-red-500"), "no classes in title=");
+  const hovers = await vscode.commands.executeCommand<vscode.Hover[]>(
+    "vscode.executeHoverProvider",
+    editor.document.uri,
+    editor.document.positionAt(text.indexOf("p-4") + 1),
+  );
+  const shown = hovers.flatMap((hover) => hover.contents.map((part) => (typeof part === "string" ? part : part.value)));
+  assert.ok(shown.some((part) => part.includes(".p-4 {")), shown.join("\n"));
+  await edit("app/app.py", 'button(f"{count}", className="p-4 bg-re", title="bg-",', 'button(f"{count}",');
+});
+
 test("the commands are there", async () => {
   const commands = await vscode.commands.getCommands(true);
   for (const name of ["spidder.newApp", "spidder.start", "spidder.checkInstall", "spidder.check", "spidder.dev", "spidder.build", "spidder.explain", "spidder.preview", "spidder.test", "spidder.testFile"]) {

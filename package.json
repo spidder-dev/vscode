@@ -132,6 +132,11 @@
           "type": "boolean",
           "default": true,
           "markdownDescription": "Show above each component and each of its values what the value updates when it changes, from `spidder explain`. Needs spidder 0.13.0 or later."
+        },
+        "spidder.tailwind": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Complete Tailwind classes in `className=\"...\"`, and show a class's CSS on hover, with spidder's theme and your app's `accent`."
         }
       }
     },
@@ -218,7 +223,7 @@
     ]
   },
   "scripts": {
-    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node18 --minify",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node18 --minify && esbuild src/tailwind-engine.ts --bundle --outfile=dist/tailwind.js --loader:.css=text --format=cjs --platform=node --target=node18 --minify --legal-comments=none && node -e \"require('fs').copyFileSync('node_modules/tailwindcss/LICENSE', 'dist/tailwind-LICENSE')\"",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/unit/*.test.ts\"",
     "pretest:integration": "npm run build && esbuild test/integration/suite.ts --bundle --outfile=dist/test/suite.js --external:vscode --format=cjs --platform=node --target=node18",
@@ -232,6 +237,7 @@
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
+    "tailwindcss": "4.3.5",
     "typescript": "^7.0.2"
   }
 }

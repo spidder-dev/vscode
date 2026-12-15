@@ -11,6 +11,13 @@
   setter or import has a fix, Change to `count`, when spidder finds
   something in scope close to it. Press `Ctrl+.` (`Cmd+.`) on the error.
   Needs spidder 0.13.0 or later.
+- **Tailwind classes**: in `className="..."`, Tailwind classes complete as
+  you type, with colour swatches, variants (`hover:`, `md:`) and opacity
+  (`/50`), and a class shows its CSS when selected or hovered. It uses
+  Tailwind 4.3.5, the version spidder builds with, and spidder's theme:
+  `accent` and its shades, set by your app's `accent`, and spidder.ui's
+  animations. Works without spidder installed. The `spidder.tailwind`
+  setting turns it off.
 
 ## 0.2.0
 
