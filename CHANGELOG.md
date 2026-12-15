@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **What each value updates**: above each component and each value that
   can change, a line says what the value writes on the page when it

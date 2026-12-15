@@ -1,9 +1,11 @@
 # spidder for VS Code
 
 [spidder](https://spidder.in) builds web apps from Python. This extension
-shows spidder's errors and warnings in your code as you save, shows your
-app beside the code as you work on it, runs your tests with a click, and
-runs `spidder dev`, `build` and `explain` from the editor.
+shows spidder's errors and warnings in your code as you save, with a fix
+for a misspelled name; shows your app beside the code as you work on it,
+and above each value what it updates on the page; completes Tailwind
+classes in `className`; runs your tests with a click; and runs
+`spidder dev`, `build` and `explain` from the editor.
 
 ## Install
 
@@ -19,7 +21,9 @@ and on [Open VSX](https://open-vsx.org/extension/spidder/spidder) for
 Cursor, VSCodium and other editors that install from there.
 
 It needs spidder 0.10.0 or later, installed in your project's environment
-or on your `PATH`:
+or on your `PATH`. The tests need 0.11.0, and the lines above each value
+and the quick fixes need 0.13.0; Tailwind completion needs no spidder at
+all. The latest has everything:
 
 ```sh
 pip install -U spidder
@@ -240,7 +244,7 @@ npm run typecheck
 npm test                     # unit tests, in Node
 npm run test:integration     # in VS Code, with a stand-in spidder
 SPIDDER_REAL=/path/to/spidder npm run test:integration   # with a real one
-npm run package              # spidder-0.2.0.vsix
+npm run package              # spidder-0.3.0.vsix
 ```
 
 `npm run test:integration` downloads VS Code the first time; set
