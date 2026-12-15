@@ -7,6 +7,10 @@
   changes, from `spidder explain --json`. Click it to see each place. A
   value that writes nothing says so. Needs spidder 0.13.0 or later; the
   `spidder.codeLens` setting turns it off.
+- **Quick fixes**: a misspelled name, prop, element, component, state
+  setter or import has a fix, Change to `count`, when spidder finds
+  something in scope close to it. Press `Ctrl+.` (`Cmd+.`) on the error.
+  Needs spidder 0.13.0 or later.
 
 ## 0.2.0
 

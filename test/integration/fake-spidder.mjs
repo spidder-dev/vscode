@@ -1,7 +1,8 @@
 // A stand-in for `spidder` in CI, where the compiler is not installed.
 // `check --json` reports `coutn` as an unknown name wherever it appears in
 // a .py file under the folder it runs in (as spidder would in the files an
-// app imports), with columns in characters as spidder counts them.
+// app imports), with columns in characters as spidder counts them, and
+// suggests `count` in its place.
 // `explain FILE` prints the component names in FILE; `explain --json FILE`
 // finds state, props and the elements whose text reads them, as spidder
 // reports them for files as plain as the fixture's.
@@ -68,7 +69,7 @@ if (command === "--version") {
         const column = Array.from(text.slice(0, at)).length + 1;
         problems.push({
           severity: "error", file, line: index + 1, column, end_line: index + 1, end_column: column + 5,
-          code: "unknown-name", message: "`coutn` is not defined in this component",
+          code: "unknown-name", message: "`coutn` is not defined in this component", suggestion: "count",
         });
       }
     });

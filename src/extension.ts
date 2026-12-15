@@ -11,7 +11,7 @@ import * as vscode from "vscode";
 
 import { findApp, importsSpidder, planCheck, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
-import { NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
+import { fixFor, NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
 import { Lenses } from "./lenses.ts";
 import { Preview } from "./preview.ts";
 import { Start } from "./start.ts";
@@ -40,6 +40,9 @@ export function activate(context: vscode.ExtensionContext): Api {
     preview,
     lenses,
     vscode.workspace.registerTextDocumentContentProvider(EXPLAIN_SCHEME, explanations),
+    vscode.languages.registerCodeActionsProvider({ scheme: "file", language: "python" }, checker, {
+      providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
+    }),
     vscode.workspace.onDidSaveTextDocument((document) => checker.documentChanged(document)),
     vscode.workspace.onDidOpenTextDocument((document) => checker.documentOpened(document)),
     vscode.window.onDidChangeActiveTextEditor(() => {
@@ -109,7 +112,7 @@ interface Result {
   placed: Placed[];
 }
 
-class Checker implements vscode.Disposable {
+class Checker implements vscode.Disposable, vscode.CodeActionProvider {
   readonly log = vscode.window.createOutputChannel("spidder");
   private readonly diagnostics = vscode.languages.createDiagnosticCollection("spidder");
   private readonly status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
@@ -305,6 +308,36 @@ class Checker implements vscode.Disposable {
     }
     this.results.set(cwd, { files: shown, placed });
     this.showStatus();
+  }
+
+  /** "Change to `count`", for each problem spidder suggested a fix for. */
+  provideCodeActions(
+    document: vscode.TextDocument,
+    _range: vscode.Range,
+    context: vscode.CodeActionContext,
+  ): vscode.CodeAction[] {
+    const actions: vscode.CodeAction[] = [];
+    for (const diagnostic of context.diagnostics) {
+      if (diagnostic.source !== "spidder") {
+        continue;
+      }
+      const { start, end } = diagnostic.range;
+      const now = document.getText(diagnostic.range);
+      for (const result of this.results.values()) {
+        const fix = fixFor(result.placed, document.fileName, start, end, diagnostic.message, now);
+        if (fix === undefined) {
+          continue;
+        }
+        const action = new vscode.CodeAction(`Change to \`${fix}\``, vscode.CodeActionKind.QuickFix);
+        action.edit = new vscode.WorkspaceEdit();
+        action.edit.replace(document.uri, diagnostic.range, fix);
+        action.diagnostics = [diagnostic];
+        action.isPreferred = true;
+        actions.push(action);
+        break;
+      }
+    }
+    return actions;
   }
 
   /** The status bar: what the check of the active file's app found. */
