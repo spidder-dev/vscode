@@ -13,7 +13,9 @@ const ENVIRONMENTS = [".venv", "venv", "env"];
 /**
  * The `spidder` command for a project in `folder`: `configured` if set
  * (relative to `workspace`), else one in a virtual environment in `folder`
- * or a folder above it, up to `workspace`, else `spidder` on the PATH.
+ * or any folder above it, else `spidder` on the PATH. Above, because the
+ * quick start makes `.venv` in the folder that holds your projects, and you
+ * may open just the project.
  */
 export function findSpidder(
   folder: string,
@@ -26,7 +28,6 @@ export function findSpidder(
   }
   const program = windows ? path.join("Scripts", "spidder.exe") : path.join("bin", "spidder");
   let here = path.resolve(folder);
-  const stop = workspace === undefined ? undefined : path.resolve(workspace);
   for (;;) {
     for (const environment of ENVIRONMENTS) {
       const candidate = path.join(here, environment, program);
@@ -35,7 +36,7 @@ export function findSpidder(
       }
     }
     const parent = path.dirname(here);
-    if (here === stop || parent === here || (stop !== undefined && !here.startsWith(stop))) {
+    if (parent === here) {
       return "spidder";
     }
     here = parent;

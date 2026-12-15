@@ -133,8 +133,9 @@ spidder:
 The first of:
 
 1. the `spidder.path` setting;
-2. `spidder` in a `.venv`, `venv` or `env` folder in the app's folder or a
-   folder above it, up to the workspace folder;
+2. `spidder` in a `.venv`, `venv` or `env` folder in the app's folder or
+   any folder above it, the nearest first: the one the quick start makes in
+   the folder that holds your projects is found when you open just one;
 3. `spidder` on your `PATH`.
 
 If it finds none, or finds one older than 0.10.0, it says so once, with
