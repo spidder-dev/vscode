@@ -6,6 +6,7 @@
 // `test --json [FILE...] [-k A or B]` runs the `def test_` functions of test
 // files that import spidder.testing: one fails at a line marked FAIL_HERE,
 // and `def name(:` does not compile, with the messages spidder gives.
+// `--version` and `new NAME` answer as spidder does, with a smaller app.
 // `dev [--port N] [--allow-host NAME]` serves a page on 127.0.0.1, answering
 // localhost names (and NAME) only, and says where as spidder does; it
 // prints each request it answers, which spidder does not.
@@ -24,7 +25,19 @@ function pythonFiles(folder) {
   });
 }
 
-if (command === "dev") {
+if (command === "--version") {
+  console.log("spidder 0.12.0 (stand-in)");
+} else if (command === "new") {
+  const folder = args[0];
+  if (fs.existsSync(folder) && fs.readdirSync(folder).length > 0) {
+    console.error(`error: ${folder} already exists and is not empty`);
+    process.exit(1);
+  }
+  fs.mkdirSync(path.join(folder, "components"), { recursive: true });
+  fs.writeFileSync(path.join(folder, "pyproject.toml"), `[project]\nname = "${folder}"\n\n[tool.spidder]\nentry = "app.py"\n`);
+  fs.writeFileSync(path.join(folder, "app.py"), "from spidder import component, h1\n\n\n@component\ndef App():\n    return h1(\"Your spidder app is live\")\n");
+  console.log(`Created ${folder}/. Next:`);
+} else if (command === "dev") {
   const option = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
   const port = Number(option("--port") ?? 8000);
   const allowed = option("--allow-host");

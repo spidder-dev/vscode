@@ -1,7 +1,8 @@
 // The spidder extension: runs `spidder check --json` when a file of a
 // spidder app is opened or saved, and underlines what it finds; shows the
 // app's tests in the Testing view and runs them; shows the app in a preview
-// panel; adds commands to start the dev server, build, and explain a file.
+// panel; makes new apps, with a walkthrough to get started; adds commands to
+// start the dev server, build, and explain a file.
 
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -11,6 +12,7 @@ import { findApp, importsSpidder, planCheck, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
 import { NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
 import { Preview } from "./preview.ts";
+import { Start } from "./start.ts";
 import { Tests } from "./testing.ts";
 
 const EXPLAIN_SCHEME = "spidder-explain";
@@ -19,6 +21,7 @@ const EXPLAIN_SCHEME = "spidder-explain";
 export interface Api {
   tests: Tests;
   preview: Preview;
+  start: Start;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
@@ -26,6 +29,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   const explanations = new Explanations();
   const tests = new Tests(checker.log, spidderFor);
   const preview = new Preview(checker.log, spidderFor);
+  const start = new Start(context.globalState, checker.log, spidderFor, preview);
   context.subscriptions.push(
     checker,
     tests,
@@ -56,6 +60,11 @@ export function activate(context: vscode.ExtensionContext): Api {
       }
       return preview.open(where);
     }),
+    vscode.commands.registerCommand("spidder.newApp", () => start.newApp()),
+    vscode.commands.registerCommand("spidder.checkInstall", () => start.checkInstall()),
+    vscode.commands.registerCommand("spidder.start", () =>
+      vscode.commands.executeCommand("workbench.action.openWalkthrough", "spidder.spidder#start", false),
+    ),
     vscode.commands.registerCommand("spidder.test", () => tests.runAll()),
     vscode.commands.registerCommand("spidder.testFile", () => {
       const document = vscode.window.activeTextEditor?.document;
@@ -73,7 +82,8 @@ export function activate(context: vscode.ExtensionContext): Api {
   showPreviewButton();
   // The ▶ beside each test shows once its file is known: find them all.
   tests.discover();
-  return { tests, preview };
+  start.openJustMade();
+  return { tests, preview, start };
 }
 
 /** The preview button shows in the title bar of a file of a spidder app. */

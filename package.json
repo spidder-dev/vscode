@@ -41,6 +41,22 @@
   "contributes": {
     "commands": [
       {
+        "command": "spidder.newApp",
+        "title": "New app",
+        "category": "spidder",
+        "icon": "$(add)"
+      },
+      {
+        "command": "spidder.start",
+        "title": "Get started",
+        "category": "spidder"
+      },
+      {
+        "command": "spidder.checkInstall",
+        "title": "Check spidder is installed",
+        "category": "spidder"
+      },
+      {
         "command": "spidder.check",
         "title": "Check app",
         "category": "spidder"
@@ -118,6 +134,81 @@
       {
         "language": "python",
         "path": "./snippets/python.json"
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "start",
+        "title": "Get started with spidder",
+        "description": "Make a web app in Python, see it beside your code as you work, and test it.",
+        "steps": [
+          {
+            "id": "install",
+            "title": "Install spidder",
+            "description": "spidder is a Python package. In a terminal, in the folder where you keep your projects, make a virtual environment, turn it on, and install spidder into it. The editor finds a spidder in a `.venv` of the folder you have open, or a folder above it.\n[Open a terminal](command:workbench.action.terminal.new)\n[Check spidder is installed](command:spidder.checkInstall)",
+            "media": {
+              "markdown": "walkthrough/install.md"
+            },
+            "completionEvents": [
+              "onContext:spidder.installed"
+            ]
+          },
+          {
+            "id": "new",
+            "title": "Make an app",
+            "description": "New app asks where and what to call it, then makes a folder with a starter app, a counter, with tests for it, as `spidder new` does. It opens the app with the preview beside it.\n[New app](command:spidder.newApp)",
+            "media": {
+              "markdown": "walkthrough/new-app.md"
+            },
+            "completionEvents": [
+              "onCommand:spidder.newApp"
+            ]
+          },
+          {
+            "id": "preview",
+            "title": "See it as you work",
+            "description": "The preview button in the title bar of a file of your app shows the app beside the code. Save a file and it updates. Phone and Tablet show it narrower; Open in browser opens it in yours.\n[Open preview](command:spidder.preview)",
+            "media": {
+              "markdown": "walkthrough/preview.md"
+            },
+            "completionEvents": [
+              "onCommand:spidder.preview"
+            ]
+          },
+          {
+            "id": "check",
+            "title": "Mistakes, as you save",
+            "description": "When you save a file of your app, spidder checks the whole app and underlines each mistake where it is: a misspelled name, a prop a component does not take. The Problems panel lists them all.\n[Check app](command:spidder.check)",
+            "media": {
+              "markdown": "walkthrough/check.md"
+            },
+            "completionEvents": [
+              "onCommand:spidder.check"
+            ]
+          },
+          {
+            "id": "test",
+            "title": "Test it",
+            "description": "Your app's tests are in the Testing view. Click the ▶ beside a `def test_` to run it, in a browser with no window. A failure shows at the line that failed. Type `test` for a new one.\n[Run tests](command:spidder.test)",
+            "media": {
+              "markdown": "walkthrough/test.md"
+            },
+            "completionEvents": [
+              "onCommand:spidder.test"
+            ]
+          },
+          {
+            "id": "learn",
+            "title": "Learn spidder",
+            "description": "The Learn track builds apps one idea at a time: components, state, lists, forms, pages, fetching and testing.\n[Open Learn](https://spidder.in/docs/learn)",
+            "media": {
+              "markdown": "walkthrough/learn.md"
+            },
+            "completionEvents": [
+              "onLink:https://spidder.in/docs/learn"
+            ]
+          }
+        ]
       }
     ]
   },

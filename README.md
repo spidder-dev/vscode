@@ -25,6 +25,18 @@ or on your `PATH`:
 pip install -U spidder
 ```
 
+## Get started
+
+New to spidder? Run **spidder: Get started** from the Command Palette
+(Ctrl+Shift+P, or Cmd+Shift+P on a Mac), or open it from the Welcome
+page: a walkthrough that installs spidder, makes an app, and shows you
+the preview, the checks as you save, and the tests.
+
+**spidder: New app** asks where to make the app and its name, runs
+`spidder new`, and opens `app.py` with the preview beside it. An app made
+outside the folder you have open opens in this window or a new one, as
+you choose.
+
 ## Problems as you save
 
 When you open or save a file of a spidder app, the extension runs
@@ -93,6 +105,9 @@ spidder:
 
 | Command | What it does |
 |---|---|
+| spidder: New app | `spidder new` in the folder you pick, then opens the app with its preview |
+| spidder: Get started | The walkthrough: install spidder, make an app, preview it, check it, test it |
+| spidder: Check spidder is installed | Runs `spidder --version`, and says which spidder the editor uses |
 | spidder: Start dev server | `spidder dev` in a terminal: your app at http://127.0.0.1:8000, reloading as you save |
 | spidder: Build | `spidder build` in a terminal: `dist/`, ready to put online |
 | spidder: Open preview | Your app in a panel beside the code, updated as you save |
