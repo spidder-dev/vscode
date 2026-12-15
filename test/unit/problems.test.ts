@@ -3,13 +3,13 @@ import * as path from "node:path";
 import { test } from "node:test";
 
 import { findSpidder } from "../../src/command.ts";
-import { NotAReport, parseReport, place, summary, utf16Column } from "../../src/problems.ts";
+import { fixFor, NotAReport, parseReport, place, summary, utf16Column } from "../../src/problems.ts";
 
 // Real output of `spidder check --json` for the README's example app.
 const OUTPUT =
   '{"version":1,"files":["app.py","parts.py"],"problems":[' +
-  '{"severity":"error","file":"app.py","line":7,"column":22,"end_line":7,"end_column":27,"code":"unknown-name","message":"`coutn` is not defined in this component"},' +
-  '{"severity":"error","file":"parts.py","line":4,"column":16,"end_line":4,"end_column":20,"code":"unsupported-expr","message":"unsupported expression in a view: a generator expression (use a list comprehension)"}]}';
+  '{"severity":"error","file":"app.py","line":7,"column":22,"end_line":7,"end_column":27,"code":"unknown-name","message":"`coutn` is not defined in this component","suggestion":"count"},' +
+  '{"severity":"error","file":"parts.py","line":4,"column":16,"end_line":4,"end_column":20,"code":"unsupported-expr","message":"unsupported expression in a view: a generator expression (use a list comprehension)","suggestion":null}]}';
 
 test("a report is read, and anything else is refused", () => {
   const report = parseReport(OUTPUT);
@@ -48,8 +48,11 @@ test("problems are placed in their files, 0-based", () => {
     end: { line: 6, character: 26 },
     code: "unknown-name",
     message: "`coutn` is not defined in this component",
+    suggestion: "count",
+    word: "coutn",
   });
   assert.deepEqual(placed[1].start, { line: 3, character: 15 });
+  assert.equal(placed[1].suggestion, null);
   assert.equal(summary(placed), "2 errors");
 });
 
@@ -63,6 +66,32 @@ test("a problem with no file goes on the entry, and one with no place on line 1"
   assert.deepEqual([placed[0].start, placed[0].end], [{ line: 0, character: 0 }, { line: 0, character: 15 }]);
   // A file that cannot be read (the built-in component library) is left out.
   assert.deepEqual(place(parseReport(OUTPUT), cwd, "", () => undefined), []);
+});
+
+test("a fix is what spidder suggested, while the text is still what it checked", () => {
+  const cwd = path.resolve("/work/app");
+  const app = path.join(cwd, "app.py");
+  const lines = () => ["", "", "", "", "", "", '    return button(f"{coutn}", on_click=lambda: set_count(count + 1))'];
+  const placed = place(parseReport(OUTPUT), cwd, app, lines);
+  const start = { line: 6, character: 21 };
+  const end = { line: 6, character: 26 };
+  const message = "`coutn` is not defined in this component";
+  assert.equal(fixFor(placed, app, start, end, message, "coutn"), "count");
+  // Edited since the check: replacing the span would replace other text.
+  assert.equal(fixFor(placed, app, start, end, message, "coutnt"), undefined);
+  // Another file, place or message is another problem.
+  assert.equal(fixFor(placed, path.join(cwd, "other.py"), start, end, message, "coutn"), undefined);
+  assert.equal(fixFor(placed, app, { line: 6, character: 20 }, end, message, "coutn"), undefined);
+  assert.equal(fixFor(placed, app, start, end, "something else", "coutn"), undefined);
+  // A problem spidder suggested nothing for, or a spidder older than 0.13.0.
+  const older = place(
+    parseReport(OUTPUT.replace(',"suggestion":"count"', "")),
+    cwd,
+    app,
+    lines,
+  );
+  assert.equal(older[0].suggestion, null);
+  assert.equal(fixFor(older, app, start, end, message, "coutn"), undefined);
 });
 
 test("the summary counts both kinds", () => {

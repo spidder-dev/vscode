@@ -92,6 +92,14 @@ The whole app is checked, not just the file you saved: the entry file and
 every file it imports. Break a component in `components/card.py`, save
 `app.py`, and the error shows in `card.py`. When you fix it, it goes.
 
+A misspelled name comes with a quick fix. Write `coutn` where you meant
+`count`, save, and the error says what it is closest to; press `Ctrl+.`
+(`Cmd+.` on a Mac) on it, or click the light bulb, and choose Change to
+`count`. The same goes for a prop, an element (`buton`), a component, a
+state setter and an imported name. It is offered only for a close match
+that is in scope, and only while the word is as it was checked. Needs
+spidder 0.13.0 or later.
+
 The status bar shows what the check of the open file's app found: a tick,
 or the number of errors. Click it to open the Problems panel.
 

@@ -16,6 +16,8 @@ export interface Problem {
   end_column: number | null;
   code: string;
   message: string;
+  /** What to write in place of the span (spidder 0.13.0 on; absent before). */
+  suggestion?: string | null;
 }
 
 export interface Report {
@@ -31,6 +33,10 @@ export interface Placed {
   end: { line: number; character: number };
   code: string;
   message: string;
+  /** What to write in place of the span, or null. */
+  suggestion: string | null;
+  /** The text the span covered when it was checked, or null if it spans lines. */
+  word: string | null;
 }
 
 /** Why the output could not be read. */
@@ -97,9 +103,45 @@ export function place(
     };
     const start = at(problem.line, problem.column);
     const end = problem.line === null ? { line: 0, character: (text[0] ?? "").length } : at(problem.end_line, problem.end_column);
-    placed.push({ file, severity: problem.severity, start, end, code: problem.code, message: problem.message });
+    const word = start.line === end.line ? (text[start.line] ?? "").slice(start.character, end.character) : null;
+    placed.push({
+      file,
+      severity: problem.severity,
+      start,
+      end,
+      code: problem.code,
+      message: problem.message,
+      suggestion: typeof problem.suggestion === "string" ? problem.suggestion : null,
+      word,
+    });
   }
   return placed;
+}
+
+type Position = { line: number; character: number };
+
+/**
+ * What to write in place of the problem in `file` at `start`–`end` with
+ * `message`, if spidder suggested something and `now`, the text there
+ * now, is still what it checked. After an edit that changed it, a fix
+ * would replace the wrong text, so there is none until the next check.
+ */
+export function fixFor(
+  placed: Placed[],
+  file: string,
+  start: Position,
+  end: Position,
+  message: string,
+  now: string,
+): string | undefined {
+  const same = (a: Position, b: Position) => a.line === b.line && a.character === b.character;
+  const problem = placed.find(
+    (p) => p.file === file && p.message === message && same(p.start, start) && same(p.end, end),
+  );
+  if (!problem?.suggestion || problem.word === null || problem.word === "" || problem.word !== now) {
+    return undefined;
+  }
+  return problem.suggestion;
 }
 
 /** "2 errors, 1 warning", or "no problems". */

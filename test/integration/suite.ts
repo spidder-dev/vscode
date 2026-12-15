@@ -78,6 +78,30 @@ test("an error is underlined where it is, with its code", async () => {
   await until("the error to clear", () => spidderOnes(file("app/app.py")).length === 0);
 });
 
+test("a misspelling has a quick fix that writes what spidder suggests", async () => {
+  const editor = await edit("app/app.py", 'f"{count}"', 'f"{coutn}"');
+  const [diagnostic] = await until("the error", () => {
+    const found = spidderOnes(file("app/app.py"));
+    return found.length === 1 && found;
+  });
+  const actions = await until("the quick fix", async () => {
+    const found = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+      "vscode.executeCodeActionProvider",
+      file("app/app.py"),
+      diagnostic.range,
+      vscode.CodeActionKind.QuickFix.value,
+    );
+    return found?.some((action) => action.title === "Change to `count`") && found;
+  });
+  const fix = actions.find((action) => action.title === "Change to `count`");
+  assert.ok(fix?.edit, "the fix edits the file");
+  assert.equal(fix.isPreferred, true);
+  assert.ok(await vscode.workspace.applyEdit(fix.edit), "applied");
+  assert.match(editor.document.getText(), /button\(f"\{count\}"/);
+  assert.ok(await editor.document.save(), "saved");
+  await until("the error to clear", () => spidderOnes(file("app/app.py")).length === 0);
+});
+
 test("an error in an imported file shows when the app is saved, at the right column after an emoji", async () => {
   await edit("app/parts/card.py", "return div(title)", 'return div("😀", coutn)');
   const [diagnostic] = await until("the error in card.py", () => {
