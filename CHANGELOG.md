@@ -1,25 +1,28 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
+- **Preview**: your app in a panel beside the code, updated as you save,
+  with Reload, Full, Tablet and Phone widths, and Open in browser. Open it
+  with the preview button in the title bar of a file of your app, or
+  spidder: Open preview. It runs a `spidder dev` of its own, which closing
+  the panel stops.
+- **Tests**: the `def test_` functions of `test_*.py` and `*_test.py`
+  files that import `spidder.testing` are listed in the Testing view, with
+  a ▶ beside each to run it with `spidder test`. A failure shows at the
+  line that failed, with what was asserted; a test file that does not
+  compile shows the error at its line. Run in your browser (Debug Test)
+  runs them with `spidder test --open`. Needs spidder 0.11.0 or later.
+- **Get started**: a walkthrough to install spidder, make an app, and
+  preview, check and test it.
+- **New app**: runs `spidder new` where you choose, and opens the app with
+  its preview. A name that is not a Python project's, or a folder already
+  in use, is refused before it runs.
+- Commands: Open preview, Run tests, Run tests in this file, New app, Get
+  started, Check spidder is installed.
+- Snippets: `test` and `spidder-test-file`.
 - spidder is found in a `.venv` above the folder you have open, as the
   quick start makes it, not only in the open folder.
-- Get started: a walkthrough to install spidder, make an app, preview,
-  check and test it.
-- New app: runs `spidder new` where you choose, and opens the app with
-  its preview. Names that are not a project's are refused before it runs.
-- Commands: New app, Get started, Check spidder is installed.
-- Preview: your app in a panel beside the code, updated as you save, with
-  Reload, Full, Tablet and Phone widths, and Open in browser. It runs a
-  `spidder dev` of its own, which closing the panel stops.
-- Tests: the `def test_` functions of `test_*.py` and `*_test.py` files
-  that import `spidder.testing` are listed in the Testing view, with a ▶
-  beside each to run it with `spidder test`. A failure shows at the line
-  that failed, with what was asserted; a test file that does not compile
-  shows the error at its line. Run in your browser runs them with
-  `spidder test --open`. Needs spidder 0.11.0 or later.
-- Commands: Run tests, Run tests in this file.
-- Snippets: `test` and `spidder-test-file`.
 
 ## 0.1.0
 

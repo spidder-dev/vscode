@@ -2,7 +2,7 @@
   "name": "spidder",
   "displayName": "spidder",
   "description": "Errors and warnings in spidder apps, underlined as you save; a live preview of your app beside the code; your tests in the Testing view, run with a click; and commands to run, build and explain apps.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "spidder",
   "license": "MIT",
   "icon": "images/icon.png",
