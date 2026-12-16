@@ -2,9 +2,12 @@
 // fixture/. Each test waits for what the extension shows, as a person would.
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
+
+import { olderThan, spidderVersion } from "../../src/new-app.ts";
 
 const tests: [string, () => Promise<void>][] = [];
 const test = (name: string, body: () => Promise<void>) => tests.push([name, body]);
@@ -114,6 +117,83 @@ test("an error in an imported file shows when the app is saved, at the right col
   assert.equal(diagnostic.range.end.character, 26);
   await edit("app/parts/card.py", 'return div("😀", coutn)', "return div(title)");
   await until("the error to clear", () => spidderOnes(file("app/parts/card.py")).length === 0);
+});
+
+/** Whether the spidder under test checks as you type: 0.14.0 or later. The stand-in is older. */
+const asYouType = (() => {
+  const real = process.env.SPIDDER_REAL;
+  const version = real ? spidderVersion(execFileSync(real, ["--version"], { encoding: "utf8" })) : undefined;
+  return version !== undefined && !olderThan(version, "0.14.0");
+})();
+
+/** Open `relative` and replace `from` with `to`, without saving. */
+async function type(relative: string, from: string, to: string): Promise<vscode.TextEditor> {
+  const editor = await vscode.window.showTextDocument(file(relative));
+  const text = editor.document.getText();
+  const at = text.indexOf(from);
+  assert.ok(at >= 0, `${from} is in ${relative}`);
+  await editor.edit((builder) =>
+    builder.replace(new vscode.Range(editor.document.positionAt(at), editor.document.positionAt(at + from.length)), to),
+  );
+  return editor;
+}
+
+/** Throw away what was typed into `relative`. */
+async function revert(relative: string): Promise<void> {
+  await vscode.window.showTextDocument(file(relative));
+  await vscode.commands.executeCommand("workbench.action.files.revert");
+}
+
+test("with spidder 0.14.0 or later, an error shows as you type, with its fix, before it is saved", async () => {
+  const editor = await type("app/app.py", 'f"{count}"', 'f"{coutn}"');
+  if (!asYouType) {
+    // An older spidder checks when the file is saved: nothing yet.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    assert.equal(spidderOnes(file("app/app.py")).length, 0);
+    await revert("app/app.py");
+    return;
+  }
+  const [diagnostic] = await until("the error, unsaved", () => {
+    const found = spidderOnes(file("app/app.py"));
+    return found.length === 1 && found;
+  });
+  assert.ok(editor.document.isDirty, "still not saved");
+  assert.deepEqual(
+    [diagnostic.range.start.line, diagnostic.range.start.character, diagnostic.range.end.character],
+    [7, 21, 26],
+  );
+  assert.equal(diagnostic.code, "unknown-name");
+  const actions = await until("the quick fix", async () => {
+    const found = await vscode.commands.executeCommand<vscode.CodeAction[]>(
+      "vscode.executeCodeActionProvider",
+      file("app/app.py"),
+      diagnostic.range,
+      vscode.CodeActionKind.QuickFix.value,
+    );
+    return found?.some((action) => action.title === "Change to `count`") && found;
+  });
+  // One fix: the server's, not also one from a check on save.
+  assert.equal(actions.filter((action) => action.title === "Change to `count`").length, 1);
+  const fix = actions.find((action) => action.title === "Change to `count`");
+  assert.ok(fix?.edit && (await vscode.workspace.applyEdit(fix.edit)), "applied");
+  await until("the error to clear, still unsaved", () => spidderOnes(file("app/app.py")).length === 0);
+  assert.ok(editor.document.isDirty, "still not saved");
+  await revert("app/app.py");
+});
+
+test("with spidder 0.14.0 or later, an unsaved edit to an imported file shows in the file importing it", async () => {
+  if (!asYouType) {
+    return;
+  }
+  await vscode.window.showTextDocument(file("app/app.py"));
+  await type("app/parts/card.py", "def Card", "def Panel");
+  const [diagnostic] = await until("the error in app.py", () => {
+    const found = spidderOnes(file("app/app.py"));
+    return found.length === 1 && found;
+  });
+  assert.equal(diagnostic.code, "no-such-component");
+  await revert("app/parts/card.py");
+  await until("the error to clear", () => spidderOnes(file("app/app.py")).length === 0);
 });
 
 test("a Python file that is not spidder code is never checked", async () => {
