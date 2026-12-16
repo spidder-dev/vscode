@@ -48,6 +48,8 @@ spidder: Open preview) to see the app in a panel beside the code. Save a
 file and the preview updates; if the app does not compile, the preview
 shows the error until you fix it.
 
+![Clicking the preview button opens the app beside app.py. The heading is changed in the code and saved, the preview shows the new heading, and the app's counter counts to 3 when clicked.](images/preview.gif)
+
 The bar above the app has:
 
 - **Reload**, to load the app again from the start;
@@ -62,6 +64,8 @@ not get in the way of one you run yourself. Closing the panel stops it.
 
 Above each component, and each value in it that can change, a line says
 what the value writes on the page when it changes:
+
+![A second use of count is typed and saved. The line above the value changes to say it writes 2 places, and clicking it shows both.](images/lens.gif)
 
 ```text
 Counter: 1 live value · 1 wire · 1 node built once
@@ -90,6 +94,8 @@ them off.
 In `className="..."`, the extension completes Tailwind classes as you
 type. Colours show a swatch (all but the accent's mixed shades), and the
 selected class shows its CSS.
+
+![Typing bg-red- in className lists the red shades with their swatches; bg-red-600 and rounded-xl are picked, and hovering bg-red-600 shows its CSS.](images/tailwind.gif)
 Hover over a class to see its CSS too:
 
 ```css
@@ -134,6 +140,8 @@ state setter and an imported name. It is offered only for a close match
 that is in scope, and only while the word is as it was checked. Needs
 spidder 0.13.0 or later.
 
+![count is misspelled as coutn and saved. The word is underlined as not defined in this component, Ctrl+. offers Change to count, and after saving the error is gone.](images/quickfix.gif)
+
 The status bar shows what the check of the open file's app found: a tick,
 or the number of errors. Click it to open the Problems panel.
 
@@ -155,6 +163,8 @@ them in the Testing view (the flask in the Activity Bar). Each test has a
 ▶ beside its `def`: click it to run that test. In the Testing view, the ▶
 beside a file runs all its tests, and the one at the top runs them all.
 They run with `spidder test`, in a browser with no window.
+
+![The ▶ beside a test runs it and it passes. The expected text is changed to 3 and the test fails, showing that find(text='3') found nothing and what the page shows. Put back, Run Tests in the Testing view passes both.](images/tests.gif)
 
 A test that passes gets a tick. A test that fails gets a cross, and the
 line that failed shows what was asserted and what it found, where it
