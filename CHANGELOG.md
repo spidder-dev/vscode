@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1
+
+- The README, which the Marketplace and Open VSX show, has a short
+  recording of each feature working: the preview, what each value
+  updates, the quick fix, Tailwind completion and the tests. The extension
+  itself is unchanged.
+
 ## 0.3.0
 
 - **What each value updates**: above each component and each value that
