@@ -94,8 +94,6 @@ them off.
 In `className="..."`, the extension completes Tailwind classes as you
 type. Colours show a swatch (all but the accent's mixed shades), and the
 selected class shows its CSS.
-
-![Typing bg-red- in className lists the red shades with their swatches; bg-red-600 and rounded-xl are picked, and hovering bg-red-600 shows its CSS.](images/tailwind.gif)
 Hover over a class to see its CSS too:
 
 ```css
@@ -104,6 +102,8 @@ Hover over a class to see its CSS too:
 }
 /* --spacing: 0.25rem */
 ```
+
+![Typing bg-red- in className lists the red shades with their swatches; bg-red-600 and rounded-xl are picked, and hovering bg-red-600 shows its CSS.](images/tailwind.gif)
 
 It completes variants (`hover:`, `md:`, `dark:`) and opacity after a
 `/` (`bg-red-500/50`). Any string in the value counts, so both sides of
