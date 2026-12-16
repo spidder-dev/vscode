@@ -254,7 +254,7 @@ npm run typecheck
 npm test                     # unit tests, in Node
 npm run test:integration     # in VS Code, with a stand-in spidder
 SPIDDER_REAL=/path/to/spidder npm run test:integration   # with a real one
-npm run package              # spidder-0.3.0.vsix
+npm run package              # spidder-0.3.1.vsix
 ```
 
 `npm run test:integration` downloads VS Code the first time; set
