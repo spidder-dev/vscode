@@ -139,6 +139,9 @@ export class Debugging implements vscode.Disposable {
       name: `spidder: ${name}`,
       url: started.url,
       webRoot: served,
+      // How long to wait for the browser to open the app: a first start,
+      // with a new profile, can take more than the debugger's 10 seconds.
+      timeout: 30_000,
       [SERVER]: id,
     });
     if (!launched) {
