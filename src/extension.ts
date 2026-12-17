@@ -10,12 +10,13 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
-import { findApp, importsSpidder, planCheck, type CheckPlan } from "./app.ts";
+import { findApp, importsSpidder, planCheck, servedFolder, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
 import { fixFor, NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
 import { LanguageServers } from "./language-server.ts";
 import { Lenses } from "./lenses.ts";
 import { Tailwind } from "./tailwind.ts";
+import { Debugging } from "./debug.ts";
 import { Preview } from "./preview.ts";
 import { Start } from "./start.ts";
 import { Tests } from "./testing.ts";
@@ -26,6 +27,7 @@ const EXPLAIN_SCHEME = "spidder-explain";
 export interface Api {
   tests: Tests;
   preview: Preview;
+  debugging: Debugging;
   start: Start;
   lenses: Lenses;
   tailwind: Tailwind;
@@ -38,6 +40,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   const explanations = new Explanations();
   const tests = new Tests(checker.log, spidderFor);
   const preview = new Preview(checker.log, spidderFor);
+  const debugging = new Debugging(checker.log, spidderFor);
   const start = new Start(context.globalState, checker.log, spidderFor, preview);
   const lenses = new Lenses(checker.log, spidderFor);
   const tailwind = new Tailwind(checker.log);
@@ -46,6 +49,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     servers,
     tests,
     preview,
+    debugging,
     lenses,
     tailwind,
     vscode.workspace.registerTextDocumentContentProvider(EXPLAIN_SCHEME, explanations),
@@ -81,6 +85,16 @@ export function activate(context: vscode.ExtensionContext): Api {
       }
       return preview.open(where);
     }),
+    vscode.commands.registerCommand("spidder.debug", () => {
+      const where = target();
+      if (!where) {
+        vscode.window.showWarningMessage(
+          "spidder: open a file of a spidder app first, or a folder made with `spidder new`, to debug it.",
+        );
+        return;
+      }
+      return debugging.start(where, servedFolder(where.cwd, where.args));
+    }),
     vscode.commands.registerCommand("spidder.newApp", () => start.newApp()),
     vscode.commands.registerCommand("spidder.checkInstall", () => start.checkInstall()),
     vscode.commands.registerCommand("spidder.start", () =>
@@ -104,7 +118,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   // The ▶ beside each test shows once its file is known: find them all.
   tests.discover();
   start.openJustMade();
-  return { tests, preview, start, lenses, tailwind };
+  return { tests, preview, debugging, start, lenses, tailwind };
 }
 
 /** The preview button shows in the title bar of a file of a spidder app. */

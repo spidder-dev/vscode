@@ -66,6 +66,16 @@ export function findApp(file: string, read = readText): App | undefined {
   }
 }
 
+/**
+ * The folder `spidder dev` serves at `/`, run in `cwd` with `args`: the entry
+ * file's folder, where its imports start. A source map names its Python
+ * from there, so a debugger finds `parts/card.py` in this folder.
+ */
+export function servedFolder(cwd: string, args: string[], read = readText): string {
+  const file = args[0] ?? setting(read(path.join(cwd, "pyproject.toml")) ?? "", "entry") ?? "app.py";
+  return path.dirname(path.resolve(cwd, file));
+}
+
 /** Whether Python source imports spidder: `from spidder import ...`. */
 export function importsSpidder(source: string): boolean {
   return /^[ \t]*(from[ \t]+spidder(_ui)?[ \t.]|import[ \t]+spidder\b)/m.test(source);

@@ -7,6 +7,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
+import { BREAKPOINTS_SINCE } from "../../src/debug.ts";
 import { olderThan, spidderVersion } from "../../src/new-app.ts";
 
 const tests: [string, () => Promise<void>][] = [];
@@ -354,6 +355,143 @@ test("closing the preview stops its server", async () => {
   assert.ok(!answered, "the server stopped");
 });
 
+async function debugging() {
+  const extension = vscode.extensions.getExtension("spidder.spidder");
+  assert.ok(extension, "the extension is installed");
+  return (await extension.activate()).debugging;
+}
+
+/** Every `stopped` event a debug session sends, with its session. */
+const stops: { session: vscode.DebugSession; threadId: number }[] = [];
+vscode.debug.registerDebugAdapterTrackerFactory("*", {
+  createDebugAdapterTracker: (session) => ({
+    onDidSendMessage: (message: { type?: string; event?: string; body?: { threadId: number } }) => {
+      if (message.type === "event" && message.event === "stopped" && message.body) {
+        stops.push({ session, threadId: message.body.threadId });
+      }
+    },
+  }),
+});
+
+/** Every debug session started, in order. */
+const sessions: vscode.DebugSession[] = [];
+vscode.debug.onDidStartDebugSession((session) => sessions.push(session));
+
+/** The debug session Debug app starts, of those started after the first `after`. */
+const debugSession = (after: number) =>
+  until(
+    "the debug session",
+    () => sessions.slice(after).find((session) => session.configuration.spidderServer !== undefined),
+    30_000,
+  );
+
+/** The session of the page itself, which js-debug starts under the launch. */
+const pageSession = (parent: vscode.DebugSession) =>
+  until("the page's session", () => sessions.find((session) => session.parentSession === parent), 30_000);
+
+test("Debug app serves the app and opens it under the debugger; stopping stops its server", async () => {
+  assert.ok(vscode.extensions.getExtension("ms-vscode.js-debug"), "VS Code's JavaScript debugger is there");
+  const running = await debugging();
+  await vscode.window.showTextDocument(file("app/app.py"));
+  const before = sessions.length;
+  assert.equal(await vscode.commands.executeCommand("spidder.debug"), true);
+  const session = await debugSession(before);
+  const [server] = running.running;
+  assert.ok(server, "a server runs");
+  assert.match(session.configuration.type, /^(pwa-)?chrome$/);
+  assert.equal(session.configuration.url, server.url);
+  assert.equal(session.configuration.webRoot, path.join(workspace(), "app"));
+  await vscode.debug.stopDebugging(session);
+  await until("the server to stop", () => running.running.length === 0);
+  let answered = true;
+  for (let i = 0; i < 50 && answered; i++) {
+    answered = await fetch(server.url).then(
+      () => true,
+      () => false,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  assert.ok(!answered, "the server stopped");
+});
+
+test("with the real spidder, a breakpoint on a lambda's line stops in the Python, with state's value", async () => {
+  const real = process.env.SPIDDER_REAL;
+  if (!real) {
+    return; // The stand-in serves no source maps.
+  }
+  const version = spidderVersion(execFileSync(real, ["--version"], { encoding: "utf8" })) ?? "0.0.0";
+  const runsWhereItIs = !olderThan(version, BREAKPOINTS_SINCE);
+  const source = fs.readFileSync(file("app/app.py").fsPath, "utf8").split("\n");
+  const line = source.findIndex((text) => text.includes("on_click=lambda"));
+  assert.ok(line >= 0);
+  const breakpoint = new vscode.SourceBreakpoint(new vscode.Location(file("app/app.py"), new vscode.Position(line, 0)));
+  vscode.debug.addBreakpoints([breakpoint]);
+  stops.length = 0;
+  try {
+    await vscode.window.showTextDocument(file("app/app.py"));
+    const before = sessions.length;
+    const started = vscode.commands.executeCommand("spidder.debug");
+    const parent = await debugSession(before);
+    const page = await pageSession(parent);
+    await started;
+    if (runsWhereItIs) {
+      // The page is built with no stop: the lambda has not run yet.
+      await until("the button", async () => {
+        const answer = await page.customRequest("evaluate", { expression: "!!document.querySelector('button')", context: "repl" });
+        return answer.result === "true";
+      }, 30_000);
+      assert.equal(stops.length, 0, "no stop while the page is built");
+      await page.customRequest("evaluate", {
+        expression: "setTimeout(() => document.querySelector('button').click())",
+        context: "repl",
+      });
+    }
+    const stop = await until("a stop", () => stops[0], 30_000);
+    const { stackFrames } = await stop.session.customRequest("stackTrace", { threadId: stop.threadId });
+    const [frame] = stackFrames;
+    assert.equal(frame.source?.path, file("app/app.py").fsPath);
+    assert.equal(frame.line, line + 1);
+    if (runsWhereItIs) {
+      const { scopes } = await stop.session.customRequest("scopes", { frameId: frame.id });
+      let count: string | undefined;
+      for (const scope of scopes) {
+        const { variables } = await stop.session.customRequest("variables", { variablesReference: scope.variablesReference });
+        count ??= variables.find((variable: { name: string }) => variable.name === "count")?.value;
+      }
+      assert.match(count ?? "", /Signal.*value: 0/);
+      console.log(`    stopped at app.py:${frame.line} on the click; count shows ${count}`);
+    } else {
+      console.log(`    spidder ${version}: stopped at app.py:${frame.line} as the page was built`);
+    }
+    await stop.session.customRequest("continue", { threadId: stop.threadId });
+
+    // A file in a folder of the app: found there, when the page is built again.
+    vscode.debug.removeBreakpoints([breakpoint]);
+    const card = file("app/parts/card.py");
+    const cardLine = fs.readFileSync(card.fsPath, "utf8").split("\n").findIndex((text) => text.includes("return div("));
+    assert.ok(cardLine >= 0);
+    const inCard = new vscode.SourceBreakpoint(new vscode.Location(card, new vscode.Position(cardLine, 0)));
+    vscode.debug.addBreakpoints([inCard]);
+    try {
+      stops.length = 0;
+      await page.customRequest("evaluate", { expression: "setTimeout(() => location.reload())", context: "repl" });
+      const again = await until("a stop in parts/card.py", () => stops[0], 30_000);
+      const [cardFrame] = (await again.session.customRequest("stackTrace", { threadId: again.threadId })).stackFrames;
+      assert.equal(cardFrame.source?.path, card.fsPath);
+      assert.equal(cardFrame.line, cardLine + 1);
+      console.log(`    stopped at parts/card.py:${cardFrame.line} as the page was built again`);
+      await again.session.customRequest("continue", { threadId: again.threadId });
+    } finally {
+      vscode.debug.removeBreakpoints([inCard]);
+    }
+    await vscode.debug.stopDebugging(parent);
+    const running = await debugging();
+    await until("the server to stop", () => running.running.length === 0);
+  } finally {
+    vscode.debug.removeBreakpoints([breakpoint]);
+  }
+});
+
 async function start() {
   const extension = vscode.extensions.getExtension("spidder.spidder");
   assert.ok(extension, "the extension is installed");
@@ -573,7 +711,7 @@ test("className completes Tailwind classes, with colours and CSS, and shows CSS 
 
 test("the commands are there", async () => {
   const commands = await vscode.commands.getCommands(true);
-  for (const name of ["spidder.newApp", "spidder.start", "spidder.checkInstall", "spidder.check", "spidder.dev", "spidder.build", "spidder.explain", "spidder.preview", "spidder.test", "spidder.testFile"]) {
+  for (const name of ["spidder.newApp", "spidder.start", "spidder.checkInstall", "spidder.check", "spidder.dev", "spidder.build", "spidder.explain", "spidder.preview", "spidder.debug", "spidder.test", "spidder.testFile"]) {
     assert.ok(commands.includes(name), name);
   }
 });
