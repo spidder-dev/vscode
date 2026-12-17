@@ -45,6 +45,13 @@ jobs:
       - run: |
           sysctl kernel.apparmor_restrict_unprivileged_userns || true
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # TEMPORARY diagnostic: can Chrome start here and be debugged?
+      - run: |
+          which google-chrome google-chrome-stable chromium chromium-browser || true
+          google-chrome --version || true
+          profile="$(mktemp -d)"
+          xvfb-run -a sh -c "timeout 25 google-chrome --user-data-dir=$profile --remote-debugging-port=9333 --no-first-run --no-default-browser-check about:blank > /tmp/chrome.log 2>&1 & sleep 12; curl -s http://127.0.0.1:9333/json/version; curl -s http://127.0.0.1:9333/json/list; sleep 1" || true
+          grep -v dbus /tmp/chrome.log | head -40
       - run: xvfb-run -a npm run test:integration
       - run: npm run package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
