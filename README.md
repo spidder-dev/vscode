@@ -1,7 +1,7 @@
 # spidder for VS Code
 
 [spidder](https://spidder.in) builds web apps from Python. This extension
-shows spidder's errors and warnings in your code as you save, with a fix
+shows spidder's errors and warnings in your code as you type, with a fix
 for a misspelled name; shows your app beside the code as you work on it,
 and above each value what it updates on the page; completes Tailwind
 classes in `className`; runs your tests with a click; and runs
@@ -34,7 +34,7 @@ pip install -U spidder
 New to spidder? Run **spidder: Get started** from the Command Palette
 (Ctrl+Shift+P, or Cmd+Shift+P on a Mac), or open it from the Welcome
 page: a walkthrough that installs spidder, makes an app, and shows you
-the preview, the checks as you save, and the tests.
+the preview, the checks as you type, and the tests.
 
 **spidder: New app** asks where to make the app and its name, runs
 `spidder new`, and opens `app.py` with the preview beside it. An app made
@@ -121,19 +121,26 @@ The list opens after a quote, a space, `:`, `-` or `/`. Elsewhere in a
 class, press `Ctrl+Space`. The `spidder.tailwind` setting turns this off,
 for example if you use Tailwind's own extension.
 
-## Problems as you save
+## Problems as you type
 
-When you open or save a file of a spidder app, the extension runs
-`spidder check` and underlines each error and warning where it is. They
-are listed in the Problems panel too, with what kind of problem each is
-(`unknown-name`, `unknown-prop`).
+As you type in a file of a spidder app, spidder checks it and underlines
+each error and warning where it is, a moment after you stop typing,
+before you save. They are listed in the Problems panel too, with what
+kind of problem each is (`unknown-name`, `unknown-prop`).
 
-The whole app is checked, not just the file you saved: the entry file and
-every file it imports. Break a component in `components/card.py`, save
-`app.py`, and the error shows in `card.py`. When you fix it, it goes.
+This needs spidder 0.14.0 or later, which has `spidder lsp`: the
+extension starts one for each app, with the app's own spidder. With an
+older spidder it runs `spidder check` when you open or save a file
+instead, and says in its log (Output, then spidder) that 0.14.0 checks as
+you type. `pip install -U spidder` and reload the window to switch.
+
+The whole app is checked, not just the file you are in: the entry file
+and every file it imports. Rename a component in `components/card.py`
+and the error shows in `app.py`, which uses it, before you save either.
+When you fix it, it goes.
 
 A misspelled name comes with a quick fix. Write `coutn` where you meant
-`count`, save, and the error says what it is closest to; press `Ctrl+.`
+`count`, and the error says what it is closest to; press `Ctrl+.`
 (`Cmd+.` on a Mac) on it, or click the light bulb, and choose Change to
 `count`. The same goes for a prop, an element (`buton`), a component, a
 state setter and an imported name. It is offered only for a close match
@@ -142,7 +149,7 @@ spidder 0.13.0 or later.
 
 ![count is misspelled as coutn and saved. The word is underlined as not defined in this component, Ctrl+. offers Change to count, and after saving the error is gone.](images/quickfix.gif)
 
-The status bar shows what the check of the open file's app found: a tick,
+The status bar shows what spidder found in the open file's app: a tick,
 or the number of errors. Click it to open the Problems panel.
 
 Only spidder code is checked:
@@ -226,14 +233,16 @@ how to fix it.
 | Setting | Default | |
 |---|---|---|
 | `spidder.path` | empty | The `spidder` command to run. A relative path starts from the workspace folder. |
-| `spidder.checkOnSave` | `true` | Check when a file is opened or saved. Off, the Check app command still works. |
+| `spidder.checkOnSave` | `true` | Check spidder code: as you type with spidder 0.14.0 or later, else when a file is opened or saved. Off, the Check app command still works. |
 | `spidder.codeLens` | `true` | Show above each component and value what it updates. |
 | `spidder.tailwind` | `true` | Complete Tailwind classes in `className`, and show their CSS on hover. |
 
 ## Good to know
 
-- It checks the file as saved, not as you type. Checking as you type
-  comes later, with a language server.
+- It checks as you type with spidder 0.14.0 or later, and as you save
+  with an older one. What the language server does is in the Output
+  panel, under spidder language server: one line for each check, with how
+  long it took.
 - It reports what spidder finds. Python's own type errors are Pylance's
   job, and it does them alongside this extension.
 - A file the app does not import is not part of the app, so it is checked

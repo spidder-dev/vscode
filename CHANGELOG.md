@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Problems as you type**: with spidder 0.14.0 or later, errors and
+  warnings show while you type, a moment after you stop, before you save,
+  and the quick fix works on unsaved text too. The extension starts
+  `spidder lsp` for each app, with the app's own spidder; an edit to one
+  file that breaks another shows in the other. With an older spidder it
+  checks when a file is opened or saved, as before. VS Code's language
+  client (about 350 KB) is read only when a spidder has `spidder lsp`, so
+  what the extension reads when it starts grows by about 3 KB. The `spidder.checkOnSave` setting turns both off.
+
 ## 0.3.1
 
 - The README, which the Marketplace and Open VSX show, has a short

@@ -1,5 +1,6 @@
-// The spidder extension: runs `spidder check --json` when a file of a
-// spidder app is opened or saved, and underlines what it finds; shows the
+// The spidder extension: underlines what spidder finds in a spidder app,
+// as you type with `spidder lsp` (spidder 0.14.0 on), else running
+// `spidder check --json` when a file is opened or saved; shows the
 // app's tests in the Testing view and runs them; shows the app in a preview
 // panel; shows above each value of a component what it updates; makes new
 // apps, with a walkthrough to get started; adds commands to start the dev
@@ -12,6 +13,7 @@ import * as vscode from "vscode";
 import { findApp, importsSpidder, planCheck, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
 import { fixFor, NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
+import { LanguageServers } from "./language-server.ts";
 import { Lenses } from "./lenses.ts";
 import { Tailwind } from "./tailwind.ts";
 import { Preview } from "./preview.ts";
@@ -31,6 +33,8 @@ export interface Api {
 
 export function activate(context: vscode.ExtensionContext): Api {
   const checker = new Checker();
+  const servers = new LanguageServers(checker.log, spidderFor);
+  checker.servers = servers;
   const explanations = new Explanations();
   const tests = new Tests(checker.log, spidderFor);
   const preview = new Preview(checker.log, spidderFor);
@@ -39,6 +43,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   const tailwind = new Tailwind(checker.log);
   context.subscriptions.push(
     checker,
+    servers,
     tests,
     preview,
     lenses,
@@ -55,9 +60,13 @@ export function activate(context: vscode.ExtensionContext): Api {
     }),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("spidder")) {
-        checker.configurationChanged();
+        // Another spidder, or checks turned off or on: start the servers again.
+        const restart = event.affectsConfiguration("spidder.path") || event.affectsConfiguration("spidder.checkOnSave");
+        checker.configurationChanged(restart);
       }
     }),
+    // What a language server shows, in the status bar.
+    vscode.languages.onDidChangeDiagnostics(() => checker.showStatus()),
     vscode.commands.registerCommand("spidder.check", () => checker.checkAll()),
     vscode.commands.registerCommand("spidder.dev", () => runInTerminal("dev")),
     vscode.commands.registerCommand("spidder.build", () => runInTerminal("build")),
@@ -125,6 +134,8 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
   /** Checks running, by folder, and whether another is wanted after. */
   private readonly running = new Map<string, { again?: CheckPlan; stop: AbortController }>();
   private warned = new Set<string>();
+  /** The `spidder lsp` servers, which check as you type in place of this. */
+  servers?: LanguageServers;
 
   constructor() {
     this.status.command = "workbench.actions.view.problems";
@@ -142,23 +153,56 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
 
   documentOpened(document: vscode.TextDocument): void {
     const plan = this.plan(document);
-    // Each folder once when opened; saves check it again.
-    if (plan && !this.results.has(plan.cwd) && !this.running.has(plan.cwd)) {
-      this.check(plan);
+    if (!plan) {
+      return;
     }
+    void this.served(plan).then((served) => {
+      // Each folder once when opened; saves check it again.
+      if (!served && !this.results.has(plan.cwd) && !this.running.has(plan.cwd)) {
+        this.check(plan);
+      }
+    });
+  }
+
+  /**
+   * Whether a language server checks `plan`'s folder as you type, starting
+   * one if its spidder has `spidder lsp`. What a check on save showed for
+   * the folder is then cleared, so nothing shows twice.
+   */
+  private async served(plan: CheckPlan): Promise<boolean> {
+    if (!this.servers || !(await this.servers.serves(plan.cwd, plan.app !== undefined))) {
+      return false;
+    }
+    const before = this.results.get(plan.cwd);
+    if (before) {
+      for (const file of before.files) {
+        this.diagnostics.delete(vscode.Uri.file(file));
+      }
+      this.results.delete(plan.cwd);
+      this.showStatus();
+    }
+    return true;
   }
 
   documentChanged(document: vscode.TextDocument): void {
     const plan = this.plan(document);
     if (plan) {
-      this.check(plan);
+      void this.served(plan).then((served) => {
+        if (!served) {
+          void this.check(plan);
+        }
+      });
     } else if (path.basename(document.fileName) === "pyproject.toml") {
       // The entry may have changed: check what is open again.
       this.recheckOpen();
     }
   }
 
-  configurationChanged(): void {
+  configurationChanged(restart: boolean): void {
+    if (restart && this.servers) {
+      void this.servers.stopAll().then(() => this.configurationChanged(false));
+      return;
+    }
     this.warned.clear();
     if (!enabled()) {
       this.results.clear();
@@ -190,7 +234,9 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
       );
       return;
     }
-    await Promise.all([...plans.values()].map((plan) => this.check(plan, true)));
+    await Promise.all(
+      [...plans.values()].map(async (plan) => (enabled() && (await this.served(plan))) || this.check(plan, true)),
+    );
     vscode.commands.executeCommand("workbench.actions.view.problems");
   }
 
@@ -203,7 +249,11 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
       }
     }
     for (const plan of plans.values()) {
-      this.check(plan);
+      void this.served(plan).then((served) => {
+        if (!served) {
+          void this.check(plan);
+        }
+      });
     }
   }
 
@@ -348,6 +398,10 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
   showStatus(): void {
     const document = vscode.window.activeTextEditor?.document;
     const plan = document && this.plan(document);
+    if (plan && this.servers?.isServing(plan.cwd)) {
+      this.showServedStatus(plan);
+      return;
+    }
     const result = plan && this.results.get(plan.cwd);
     if (!result) {
       this.status.hide();
@@ -362,6 +416,34 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
           ? `$(warning) spidder ${warnings}`
           : "$(check) spidder";
     this.status.tooltip = `spidder check: ${summary(result.placed)} in ${result.files.size} file(s). Click to see them.`;
+    this.status.show();
+  }
+
+  /** The status bar for a folder a language server checks: what it shows now. */
+  private showServedStatus(plan: CheckPlan): void {
+    const ours = (file: string) => {
+      if (plan.app === undefined) {
+        return path.dirname(file) === plan.cwd;
+      }
+      const relative = path.relative(plan.cwd, file);
+      return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+    };
+    const shown: { severity: string }[] = [];
+    for (const [uri, diagnostics] of vscode.languages.getDiagnostics()) {
+      if (uri.scheme !== "file" || !ours(uri.fsPath)) {
+        continue;
+      }
+      for (const diagnostic of diagnostics) {
+        if (diagnostic.source === "spidder") {
+          shown.push({ severity: diagnostic.severity === vscode.DiagnosticSeverity.Error ? "error" : "warning" });
+        }
+      }
+    }
+    const errors = shown.filter((p) => p.severity === "error").length;
+    const warnings = shown.length - errors;
+    this.status.text =
+      errors > 0 ? `$(error) spidder ${errors}` : warnings > 0 ? `$(warning) spidder ${warnings}` : "$(check) spidder";
+    this.status.tooltip = `spidder checks as you type: ${summary(shown)}. Click to see them.`;
     this.status.show();
   }
 

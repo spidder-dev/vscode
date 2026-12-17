@@ -1,7 +1,7 @@
 {
   "name": "spidder",
   "displayName": "spidder",
-  "description": "Errors and warnings in spidder apps, underlined as you save, with quick fixes; a live preview of your app beside the code; what each value updates, above it; Tailwind class completion in className; your tests in the Testing view, run with a click; and commands to run, build and explain apps.",
+  "description": "Errors and warnings in spidder apps, underlined as you type, with quick fixes; a live preview of your app beside the code; what each value updates, above it; Tailwind class completion in className; your tests in the Testing view, run with a click; and commands to run, build and explain apps.",
   "version": "0.3.1",
   "publisher": "spidder",
   "license": "MIT",
@@ -126,7 +126,7 @@
         "spidder.checkOnSave": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Run `spidder check` when a file of a spidder app is opened or saved, and underline what it finds."
+          "markdownDescription": "Check spidder code and underline what it finds: as you type with spidder 0.14.0 or later (`spidder lsp`), else when a file is opened or saved (`spidder check`)."
         },
         "spidder.codeLens": {
           "type": "boolean",
@@ -187,8 +187,8 @@
           },
           {
             "id": "check",
-            "title": "Mistakes, as you save",
-            "description": "When you save a file of your app, spidder checks the whole app and underlines each mistake where it is: a misspelled name, a prop a component does not take. The Problems panel lists them all.\n[Check app](command:spidder.check)",
+            "title": "Mistakes, as you type",
+            "description": "As you type in a file of your app, spidder checks the whole app and underlines each mistake where it is: a misspelled name, a prop a component does not take. The Problems panel lists them all.\n[Check app](command:spidder.check)",
             "media": {
               "markdown": "walkthrough/check.md"
             },
@@ -223,7 +223,7 @@
     ]
   },
   "scripts": {
-    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node18 --minify && esbuild src/tailwind-engine.ts --bundle --outfile=dist/tailwind.js --loader:.css=text --format=cjs --platform=node --target=node18 --minify --legal-comments=none && node -e \"require('fs').copyFileSync('node_modules/tailwindcss/LICENSE', 'dist/tailwind-LICENSE')\"",
+    "build": "esbuild src/extension.ts --bundle --outfile=dist/extension.js --external:vscode --format=cjs --platform=node --target=node18 --minify && esbuild src/tailwind-engine.ts --bundle --outfile=dist/tailwind.js --loader:.css=text --format=cjs --platform=node --target=node18 --minify --legal-comments=none && node -e \"require('fs').copyFileSync('node_modules/tailwindcss/LICENSE', 'dist/tailwind-LICENSE')\" && esbuild src/language-client.ts --bundle --outfile=dist/language-client.js --external:vscode --format=cjs --platform=node --target=node18 --minify --legal-comments=none --metafile=dist/language-client.meta.json && node tools/notices.mjs dist/language-client.meta.json dist/language-client-LICENSES",
     "typecheck": "tsc --noEmit",
     "test": "node --test \"test/unit/*.test.ts\"",
     "pretest:integration": "npm run build && esbuild test/integration/suite.ts --bundle --outfile=dist/test/suite.js --external:vscode --format=cjs --platform=node --target=node18",
@@ -239,5 +239,8 @@
     "esbuild": "^0.28.2",
     "tailwindcss": "4.3.5",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1"
   }
 }

@@ -2,6 +2,8 @@
 !dist/extension.js
 !dist/tailwind.js
 !dist/tailwind-LICENSE
+!dist/language-client.js
+!dist/language-client-LICENSES
 !images/icon.png
 !snippets/**
 !package.json
