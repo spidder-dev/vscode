@@ -39,6 +39,12 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      # Debug app's tests open Chrome through VS Code's JavaScript debugger,
+      # with Chrome's sandbox on. Ubuntu 24.04's AppArmor blocks the
+      # sandbox for programs without a profile of their own, so allow it.
+      - run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: xvfb-run -a npm run test:integration
       - run: npm run package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -62,4 +68,10 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install spidder
       - run: npm ci
+      # Debug app's tests open Chrome through VS Code's JavaScript debugger,
+      # with Chrome's sandbox on. Ubuntu 24.04's AppArmor blocks the
+      # sandbox for programs without a profile of their own, so allow it.
+      - run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: SPIDDER_REAL="$(command -v spidder)" xvfb-run -a npm run test:integration
