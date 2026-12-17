@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - **Debug app**: set a breakpoint on a line of your Python and run
   spidder: Debug app (Command Palette, or the Run menu in the editor's
