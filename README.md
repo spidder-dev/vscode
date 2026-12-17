@@ -23,8 +23,9 @@ Cursor, VSCodium and other editors that install from there.
 
 It needs spidder 0.10.0 or later, installed in your project's environment
 or on your `PATH`. The tests need 0.11.0, and the lines above each value
-and the quick fixes need 0.13.0, and problems as you type need 0.14.0;
-Tailwind completion needs no spidder at all. The latest has everything:
+and the quick fixes need 0.13.0, problems as you type need 0.14.0, and
+breakpoints in lambdas need 0.15.0; Tailwind completion needs no spidder at
+all. The latest has everything:
 
 ```sh
 pip install -U spidder
@@ -297,7 +298,7 @@ npm run typecheck
 npm test                     # unit tests, in Node
 npm run test:integration     # in VS Code, with a stand-in spidder
 SPIDDER_REAL=/path/to/spidder npm run test:integration   # with a real one
-npm run package              # spidder-0.4.0.vsix
+npm run package              # spidder-0.5.0.vsix
 ```
 
 `npm run test:integration` downloads VS Code the first time; set
