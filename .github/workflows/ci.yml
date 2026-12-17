@@ -39,10 +39,14 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      # Chrome's first start on a fresh runner, which builds its caches,
-      # can take longer than Debug app waits for it. Start it once first,
-      # as it would have been on a person's machine, and say how long it took.
-      - run: time (timeout 120 google-chrome --headless --no-sandbox --dump-dom about:blank > /dev/null || true)
+      # TEMPORARY timing experiment: what Chrome waits for on this runner.
+      - run: |
+          c="google-chrome --headless --no-sandbox --dump-dom about:blank"
+          echo "DBUS_SESSION_BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS:-unset}"
+          for i in 1 2; do echo "plain $i"; time (timeout 120 $c > /dev/null 2>&1 || true); done
+          echo "dbus-run-session"; time (timeout 120 dbus-run-session -- $c > /dev/null 2>&1 || true)
+          echo "password-store=basic"; time (timeout 120 $c --password-store=basic > /dev/null 2>&1 || true)
+          echo "headed under xvfb"; time (xvfb-run -a sh -c "timeout 120 google-chrome --no-sandbox --user-data-dir=$(mktemp -d) --no-first-run --remote-debugging-port=9334 about:blank > /dev/null 2>&1 & for t in \$(seq 600); do curl -sf http://127.0.0.1:9334/json/version > /dev/null && break; sleep 0.1; done; kill %1" || true)
       - run: xvfb-run -a npm run test:integration
       - run: npm run package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
