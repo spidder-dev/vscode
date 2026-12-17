@@ -3,9 +3,10 @@
 [spidder](https://spidder.in) builds web apps from Python. This extension
 shows spidder's errors and warnings in your code as you type, with a fix
 for a misspelled name; shows your app beside the code as you work on it,
-and above each value what it updates on the page; completes Tailwind
-classes in `className`; runs your tests with a click; and runs
-`spidder dev`, `build` and `explain` from the editor.
+and above each value what it updates on the page; stops at breakpoints
+on your Python; completes Tailwind classes in `className`; runs your
+tests with a click; and runs `spidder dev`, `build` and `explain` from
+the editor.
 
 ## Install
 
@@ -59,6 +60,34 @@ The bar above the app has:
 
 The preview runs a `spidder dev` of its own, on a free port, so it does
 not get in the way of one you run yourself. Closing the panel stops it.
+
+## Debugging
+
+Set a breakpoint on a line of your Python: click left of its line
+number. Then run **spidder: Debug app**, from the Command Palette or the
+Run menu in the title bar of a file of your app. Your app opens in
+Chrome, and VS Code's debugger stops at the breakpoint, on that line of
+your `.py` file.
+
+Where a breakpoint on a line stops:
+
+- **A statement in a helper function**: each time it runs.
+- **An element**: when it is built.
+- **A lambda**, such as `on_click=lambda: set_count(count + 1)`, or one
+  passed to a component: each time it is called, such as on each click.
+- **A computed value**, such as `twice = doubled(count)`: when it is first
+  worked out, and each time what it reads changes.
+- **`on_mount`, `on_cleanup`, `every` and `after`**: when they run.
+
+Paused there, the Variables view shows your names. A value made with
+`state()` shows as `Signal {value: 3, ...}`: its `value` is what it holds
+now.
+
+Lambdas, computed values and `on_mount` stop where they run with spidder
+0.15.0 or later. With an older spidder, a breakpoint on their line stops
+only when the page is built. Debug app runs a `spidder dev` of its own,
+on a free port; stopping the debugging stops it. It uses VS Code's
+built-in JavaScript debugger, which needs Chrome installed.
 
 ## What each value updates
 
@@ -198,6 +227,7 @@ spidder:
 | spidder: Start dev server | `spidder dev` in a terminal: your app at http://127.0.0.1:8000, reloading as you save |
 | spidder: Build | `spidder build` in a terminal: `dist/`, ready to put online |
 | spidder: Open preview | Your app in a panel beside the code, updated as you save |
+| spidder: Debug app | Your app in Chrome under VS Code's debugger, stopping at breakpoints on your Python |
 | spidder: Explain this file | `spidder explain` beside the file: what each value of each component updates |
 | spidder: Check app | Checks every spidder app open or in the workspace now, and opens the Problems panel |
 | spidder: Run tests | Runs every test in the workspace, and opens the Testing view |
@@ -247,6 +277,10 @@ how to fix it.
   job, and it does them alongside this extension.
 - A file the app does not import is not part of the app, so it is checked
   only if it imports spidder itself.
+- A breakpoint on a line that shows changing text, such as
+  `p(f"Count: {count}")`, stops when the element is built, not each time
+  the text changes. To stop on a change, put the breakpoint on the lambda
+  or the computed value that makes it.
 - Nothing leaves your computer. The extension runs spidder on your files
   and collects no data.
 

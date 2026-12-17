@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import * as path from "node:path";
 import { test } from "node:test";
 
-import { findApp, importsSpidder, planCheck, setting } from "../../src/app.ts";
+import { findApp, importsSpidder, planCheck, servedFolder, setting } from "../../src/app.ts";
 
 const root = path.resolve("/work/shop");
 const PYPROJECT = '[project]\nname = "shop"\n\n[tool.spidder]\nentry = "src/main.py"\n';
@@ -74,4 +74,12 @@ test("outside an app, only a file that imports spidder is checked, on its own", 
     files: ["counter.py"],
   });
   assert.equal(planCheck(file, "import django\n", exists, read), undefined);
+});
+
+test("spidder dev serves the entry file's folder: an app's, or a lone file's", () => {
+  const { read } = disk({ [path.join(root, "pyproject.toml")]: PYPROJECT });
+  assert.equal(servedFolder(root, [], read), path.join(root, "src"));
+  const plain = disk({ [path.join(root, "pyproject.toml")]: '[project]\nname = "x"\n[tool.spidder]\n' });
+  assert.equal(servedFolder(root, [], plain.read), root);
+  assert.equal(servedFolder(path.join(root, "scratch"), ["try.py"], read), path.join(root, "scratch"));
 });

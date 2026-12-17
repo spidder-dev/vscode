@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Debug app**: set a breakpoint on a line of your Python and run
+  spidder: Debug app (Command Palette, or the Run menu in the editor's
+  title bar). The app opens in Chrome under VS Code's JavaScript
+  debugger, served by a `spidder dev` of its own, and stops at the
+  breakpoint, in your `.py` file. A value made with `state()` shows its
+  value. With spidder 0.15.0 or later, a breakpoint in a lambda, a
+  computed value or `on_mount` stops when it runs, such as on a click;
+  with an older spidder, when the page is built, and the extension says
+  so. What the extension reads when it starts grows by about 3.5 KB.
+
 ## 0.4.0
 
 - **Problems as you type**: with spidder 0.14.0 or later, errors and

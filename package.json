@@ -83,6 +83,12 @@
         "icon": "$(open-preview)"
       },
       {
+        "command": "spidder.debug",
+        "title": "Debug app",
+        "category": "spidder",
+        "icon": "$(debug-alt)"
+      },
+      {
         "command": "spidder.test",
         "title": "Run tests",
         "category": "spidder",
@@ -109,6 +115,13 @@
       "editor/title": [
         {
           "command": "spidder.preview",
+          "when": "spidder.previewable",
+          "group": "navigation"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "spidder.debug",
           "when": "spidder.previewable",
           "group": "navigation"
         }

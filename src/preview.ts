@@ -176,7 +176,7 @@ function sameTarget(a: Target, b: Target): boolean {
 }
 
 /** A port nothing listens on now. */
-function freePort(): Promise<number> {
+export function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.unref();
