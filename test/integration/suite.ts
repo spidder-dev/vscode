@@ -120,10 +120,15 @@ test("an error in an imported file shows when the app is saved, at the right col
   await until("the error to clear", () => spidderOnes(file("app/parts/card.py")).length === 0);
 });
 
+/** The version of the real spidder under test, if there is one. */
+function realVersion(): string | undefined {
+  const real = process.env.SPIDDER_REAL;
+  return real ? spidderVersion(execFileSync(real, ["--version"], { encoding: "utf8" })) : undefined;
+}
+
 /** Whether the spidder under test checks as you type: 0.14.0 or later. The stand-in is older. */
 const asYouType = (() => {
-  const real = process.env.SPIDDER_REAL;
-  const version = real ? spidderVersion(execFileSync(real, ["--version"], { encoding: "utf8" })) : undefined;
+  const version = realVersion();
   return version !== undefined && !olderThan(version, "0.14.0");
 })();
 
@@ -195,6 +200,31 @@ test("with spidder 0.14.0 or later, an unsaved edit to an imported file shows in
   assert.equal(diagnostic.code, "no-such-component");
   await revert("app/parts/card.py");
   await until("the error to clear", () => spidderOnes(file("app/app.py")).length === 0);
+});
+
+test("with spidder 0.16.0 or later, an unsaved edit to a file in a shared folder shows in the app", async () => {
+  if (!asYouType || olderThan(realVersion() ?? "0", "0.16.0")) {
+    return;
+  }
+  // app/pyproject.toml names ../shared in paths, and parts/card.py imports Badge from it.
+  await vscode.window.showTextDocument(file("app/parts/card.py"));
+  await until("card.py checked, with no problems", () => spidderOnes(file("app/parts/card.py")).length === 0);
+  await type("shared/badge.py", "def Badge", "def Bdge");
+  const [diagnostic] = await until("the error in card.py, unsaved", () => {
+    const found = spidderOnes(file("app/parts/card.py"));
+    return found.length === 1 && found;
+  });
+  assert.equal(diagnostic.code, "no-such-component");
+  await revert("shared/badge.py");
+  await until("the error to clear", () => spidderOnes(file("app/parts/card.py")).length === 0);
+
+  // An error in the shared file itself shows once: the app's server checks it, and no other.
+  await type("shared/badge.py", "span(text)", "span(txet)");
+  await until("the error in badge.py, unsaved", () => spidderOnes(file("shared/badge.py")).length === 1);
+  await new Promise((resolve) => setTimeout(resolve, 1500));
+  assert.equal(spidderOnes(file("shared/badge.py")).length, 1);
+  await revert("shared/badge.py");
+  await until("the error to clear", () => spidderOnes(file("shared/badge.py")).length === 0);
 });
 
 test("a Python file that is not spidder code is never checked", async () => {
@@ -603,9 +633,10 @@ test("above each component and value, what it updates", async () => {
   // A prop, in another file.
   await vscode.window.showTextDocument(file("app/parts/card.py"));
   assert.deepEqual(titled(await lensesOf("app/parts/card.py")), [
-    [3, "Card: 1 live value · 1 wire · 1 node built once"],
+    [4, "Card: 1 live value · 1 wire · 1 node built once"],
     // A prop, above the `def` that takes it.
-    [4, "title → text in <div>"],
+    [5, "title → text in <div>"],
+    [9, "Tag: No live values: built once, never written again"],
   ]);
 });
 

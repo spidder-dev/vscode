@@ -169,6 +169,13 @@ and every file it imports. Rename a component in `components/card.py`
 and the error shows in `app.py`, which uses it, before you save either.
 When you fix it, it goes.
 
+A folder outside the app that it imports from, named in its
+`pyproject.toml` (`[tool.spidder] paths = ["../shared"]`, spidder 0.16.0
+or later), is checked with the app too: an edit to a shared file shows in
+the app's files as you type. If two apps open in VS Code share the
+folder, the first by folder name checks it, so each problem shows once;
+the other app sees the edit when the file is saved.
+
 A misspelled name comes with a quick fix. Write `coutn` where you meant
 `count`, and the error says what it is closest to; press `Ctrl+.`
 (`Cmd+.` on a Mac) on it, or click the light bulb, and choose Change to

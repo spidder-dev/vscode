@@ -11,6 +11,8 @@ export interface App {
   root: string;
   /** The entry file, from `entry` under `[tool.spidder]`, else `app.py`. */
   entry: string;
+  /** Folders outside it that it imports from: `paths` under `[tool.spidder]`. */
+  paths: string[];
 }
 
 /** What to check when `file` is saved, and from which folder. */
@@ -40,6 +42,81 @@ export function setting(pyproject: string, key: string): string | undefined {
   return undefined;
 }
 
+/**
+ * A list of strings under `[tool.spidder]`, such as `paths = ["../shared"]`,
+ * read as spidder reads it: over several lines, with comments.
+ */
+export function settingList(pyproject: string, key: string): string[] | undefined {
+  let inSection = false;
+  let collecting: string | undefined;
+  for (const raw of pyproject.split(/\r?\n/)) {
+    const line = withoutComment(raw).trim();
+    if (collecting !== undefined) {
+      collecting += ` ${line}`;
+    } else if (line.startsWith("[")) {
+      inSection = line === "[tool.spidder]";
+      continue;
+    } else if (inSection && line.startsWith(key)) {
+      const rest = line.slice(key.length).trimStart();
+      if (!rest.startsWith("=")) {
+        continue;
+      }
+      collecting = rest.slice(1).trim();
+    } else {
+      continue;
+    }
+    if (collecting.includes("]")) {
+      return [...collecting.matchAll(/"([^"]*)"|'([^']*)'/g)].map((match) => match[1] ?? match[2]);
+    }
+  }
+  return undefined;
+}
+
+/** A line of TOML without its comment: a `#` outside quotes. */
+function withoutComment(line: string): string {
+  let quote: string | undefined;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === quote) quote = undefined;
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === "#") {
+      return line.slice(0, i);
+    }
+  }
+  return line;
+}
+
+/** The app whose `pyproject.toml` is `file`, if it has `[tool.spidder]`. */
+export function appOf(file: string, read = readText): App | undefined {
+  const pyproject = read(file);
+  return pyproject !== undefined && isSpidderPyproject(pyproject) ? app(path.dirname(path.resolve(file)), pyproject) : undefined;
+}
+
+function app(root: string, pyproject: string): App {
+  return {
+    root,
+    entry: path.resolve(root, setting(pyproject, "entry") ?? "app.py"),
+    paths: (settingList(pyproject, "paths") ?? []).map((folder) => path.resolve(root, folder)),
+  };
+}
+
+/**
+ * The app of `apps` that `file` is shared with: one whose `paths` name a
+ * folder holding it. Of several, the first by folder, so the choice holds.
+ */
+export function sharedWith(file: string, apps: App[]): App | undefined {
+  const absolute = path.resolve(file);
+  const inside = (folder: string) => {
+    const relative = path.relative(folder, absolute);
+    return relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative);
+  };
+  return apps
+    .filter((app) => app.paths.some(inside))
+    .sort((a, b) => (a.root < b.root ? -1 : a.root > b.root ? 1 : 0))[0];
+}
+
 export function isSpidderPyproject(text: string): boolean {
   return text.split(/\r?\n/).some((line) => line.trim() === "[tool.spidder]");
 }
@@ -54,9 +131,9 @@ export function findApp(file: string, read = readText): App | undefined {
   for (;;) {
     const pyproject = read(path.join(folder, "pyproject.toml"));
     if (pyproject !== undefined && isSpidderPyproject(pyproject)) {
-      const entry = path.resolve(folder, setting(pyproject, "entry") ?? "app.py");
-      const inside = path.relative(path.dirname(entry), path.resolve(file));
-      return inside.startsWith("..") || path.isAbsolute(inside) ? undefined : { root: folder, entry };
+      const found = app(folder, pyproject);
+      const inside = path.relative(path.dirname(found.entry), path.resolve(file));
+      return inside.startsWith("..") || path.isAbsolute(inside) ? undefined : found;
     }
     const parent = path.dirname(folder);
     if (parent === folder) {
@@ -85,17 +162,25 @@ export function importsSpidder(source: string): boolean {
  * What to run when `file` (whose text is `source`) is saved or opened, or
  * undefined if it is not spidder code. In an app, the entry file is checked
  * with everything it imports, and the file too if it uses spidder, in case
- * the entry does not import it (a file is reported once either way). A file outside any app is checked on its own
- * if it imports spidder, the way `spidder dev file.py` would build it.
+ * the entry does not import it (a file is reported once either way). A file in a folder an app of `apps`
+ * names in `paths` is checked with that app, through its entry, which reports the file's problems too. Any
+ * other file outside an app is checked on its own if it imports spidder, the way `spidder dev file.py` would
+ * build it.
  */
 export function planCheck(
   file: string,
   source: string,
   exists: (file: string) => boolean = fs.existsSync,
   read = readText,
+  apps: App[] = [],
 ): CheckPlan | undefined {
   const app = findApp(file, read);
   const absolute = path.resolve(file);
+  const shared = app ? undefined : sharedWith(absolute, apps);
+  if (shared && exists(shared.entry)) {
+    // Naming the file as well would report its problems twice, under two names.
+    return { cwd: shared.root, files: [path.relative(shared.root, shared.entry)], app: shared };
+  }
   if (app) {
     const files: string[] = [];
     if (exists(app.entry)) {

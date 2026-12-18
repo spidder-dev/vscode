@@ -3,8 +3,9 @@
 // opened or saved, as before.
 //
 // One server for each app, started with the app's own spidder, which sees
-// only that app's files: a folder can hold apps with different spidders.
-// A spidder file outside any app gets a server for its folder.
+// only that app's files, and those of the folders it names in `paths`: a
+// folder can hold apps with different spidders. Any other spidder file
+// outside an app gets a server for its folder.
 
 import * as path from "node:path";
 import * as vscode from "vscode";
@@ -38,13 +39,13 @@ export class LanguageServers implements vscode.Disposable {
 
   /**
    * Whether a language server checks the files of `folder` (an app's root,
-   * with `app`, else the folder of a file outside any app), starting one if
-   * its spidder has `spidder lsp`.
+   * with `app`, else the folder of a file outside any app), and of the
+   * folders in `shared`, starting one if its spidder has `spidder lsp`.
    */
-  serves(folder: string, app: boolean): Promise<boolean> {
+  serves(folder: string, app: boolean, shared: string[] = []): Promise<boolean> {
     let route = this.routes.get(folder);
     if (!route) {
-      route = this.start(folder, app, this.generation).catch((error) => {
+      route = this.start(folder, app, shared, this.generation).catch((error) => {
         this.log.appendLine(`${folder}: ${error}`);
         return false;
       });
@@ -74,7 +75,7 @@ export class LanguageServers implements vscode.Disposable {
     this.output.dispose();
   }
 
-  private async start(folder: string, app: boolean, generation: number): Promise<boolean> {
+  private async start(folder: string, app: boolean, shared: string[], generation: number): Promise<boolean> {
     const spidder = this.spidderFor(folder);
     const version = await this.version(spidder, folder);
     if (version === undefined || olderThan(version, LSP_SINCE)) {
@@ -89,7 +90,7 @@ export class LanguageServers implements vscode.Disposable {
     const client = require(path.join(__dirname, "language-client.js")) as typeof import("./language-client.ts");
     let started: Running;
     try {
-      started = await client.start(spidder, folder, app, this.output);
+      started = await client.start(spidder, folder, app, shared, this.output);
     } catch (error) {
       this.log.appendLine(`${folder}: spidder lsp did not start (${error}); checking when a file is opened or saved`);
       return false;
