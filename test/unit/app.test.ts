@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import * as path from "node:path";
 import { test } from "node:test";
 
-import { findApp, importsSpidder, planCheck, servedFolder, setting } from "../../src/app.ts";
+import {
+  appOf,
+  findApp,
+  importsSpidder,
+  planCheck,
+  servedFolder,
+  setting,
+  settingList,
+  sharedWith,
+  type App,
+} from "../../src/app.ts";
 
 const root = path.resolve("/work/shop");
 const PYPROJECT = '[project]\nname = "shop"\n\n[tool.spidder]\nentry = "src/main.py"\n';
@@ -26,6 +36,7 @@ test("a file belongs to the app above it, from the entry's folder down", () => {
   assert.deepEqual(findApp(path.join(root, "src/parts/card.py"), read), {
     root,
     entry: path.join(root, "src/main.py"),
+    paths: [],
   });
   // Beside pyproject.toml, but outside src/: not part of the app's imports.
   assert.equal(findApp(path.join(root, "tools/seed.py"), read), undefined);
@@ -63,7 +74,7 @@ test("saving a file of an app checks the entry, and the file if the entry may no
   // The entry itself, once.
   const main = path.join(root, "src/main.py");
   const plan = planCheck(main, "from spidder import component\n", exists, read);
-  assert.deepEqual(plan, { cwd: root, files: [path.join("src", "main.py")], app: { root, entry: main } });
+  assert.deepEqual(plan, { cwd: root, files: [path.join("src", "main.py")], app: { root, entry: main, paths: [] } });
 });
 
 test("outside an app, only a file that imports spidder is checked, on its own", () => {
@@ -82,4 +93,44 @@ test("spidder dev serves the entry file's folder: an app's, or a lone file's", (
   const plain = disk({ [path.join(root, "pyproject.toml")]: '[project]\nname = "x"\n[tool.spidder]\n' });
   assert.equal(servedFolder(root, [], plain.read), root);
   assert.equal(servedFolder(path.join(root, "scratch"), ["try.py"], read), path.join(root, "scratch"));
+});
+
+test("a list setting is read as spidder reads it: over lines, with comments", () => {
+  const text =
+    '[tool.spidder]\npaths = [\n  "../shared",  # cards and buttons\n  \'../more\', # "quoted" in a comment\n]\nentry = "app.py"\n';
+  assert.deepEqual(settingList(text, "paths"), ["../shared", "../more"]);
+  assert.deepEqual(settingList('[tool.spidder]\npaths = ["a#b"] # c\n', "paths"), ["a#b"]);
+  assert.equal(settingList('[tool.other]\npaths = ["x"]\n', "paths"), undefined);
+  assert.equal(settingList("[tool.spidder]\n", "paths"), undefined);
+});
+
+test("an app knows the folders it names in paths, from its own folder", () => {
+  const app = path.join(root, "app");
+  const { read } = disk({ [path.join(app, "pyproject.toml")]: '[tool.spidder]\npaths = ["../shared"]\n' });
+  assert.deepEqual(appOf(path.join(app, "pyproject.toml"), read), {
+    root: app,
+    entry: path.join(app, "app.py"),
+    paths: [path.join(root, "shared")],
+  });
+  assert.equal(appOf(path.join(root, "pyproject.toml"), disk({ [path.join(root, "pyproject.toml")]: "[project]\n" }).read), undefined);
+});
+
+test("a file in a shared folder is checked with the app that names it, through its entry", () => {
+  const first: App = { root: path.join(root, "a"), entry: path.join(root, "a/app.py"), paths: [path.join(root, "shared")] };
+  const second: App = { root: path.join(root, "b"), entry: path.join(root, "b/app.py"), paths: [path.join(root, "shared")] };
+  const card = path.join(root, "shared/parts/card.py");
+  // Of two apps, the first by folder, whichever order they were found in.
+  assert.equal(sharedWith(card, [second, first]), first);
+  assert.equal(sharedWith(path.join(root, "sharedish/card.py"), [first]), undefined);
+  assert.equal(sharedWith(path.join(root, "shared"), [first]), undefined);
+
+  const { read, exists } = disk({ [first.entry]: "from spidder import component\n" });
+  assert.deepEqual(planCheck(card, "from spidder import component\n", exists, read, [second, first]), {
+    cwd: first.root,
+    files: ["app.py"],
+    app: first,
+  });
+  // With no entry to check it through, it is checked on its own.
+  const none = disk({});
+  assert.deepEqual(planCheck(card, "from spidder import component\n", none.exists, none.read, [first])?.cwd, path.dirname(card));
 });

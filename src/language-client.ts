@@ -18,12 +18,14 @@ export interface Running {
 
 /**
  * Start `spidder lsp` with `spidder`, for the Python files of `folder`: all
- * of them, below it too, with `app`, else only those in it.
+ * of them, below it too, with `app`, else only those in it; and all those
+ * in `shared`, the folders outside an app that it imports from.
  */
 export async function start(
   spidder: string,
   folder: string,
   app: boolean,
+  shared: string[],
   output: vscode.OutputChannel,
 ): Promise<Running> {
   const server: ServerOptions = {
@@ -32,17 +34,16 @@ export async function start(
     transport: TransportKind.stdio,
     options: { cwd: folder },
   };
+  // The client hands each pattern to `vscode.languages.match`, which takes
+  // a RelativePattern; its type says only a string, and a string glob would
+  // read `[` or `{` in a folder's name as a pattern.
+  const files = (where: string, glob: string) => ({
+    scheme: "file",
+    language: "python",
+    pattern: new vscode.RelativePattern(vscode.Uri.file(where), glob) as unknown as string,
+  });
   const client: LanguageClientOptions = {
-    documentSelector: [
-      {
-        scheme: "file",
-        language: "python",
-        // The client hands the pattern to `vscode.languages.match`, which
-        // takes a RelativePattern; its type says only a string, and a
-        // string glob would read `[` or `{` in a folder's name as a pattern.
-        pattern: new vscode.RelativePattern(vscode.Uri.file(folder), app ? "**/*.py" : "*.py") as unknown as string,
-      },
-    ],
+    documentSelector: [files(folder, app ? "**/*.py" : "*.py"), ...shared.map((where) => files(where, "**/*.py"))],
     diagnosticCollectionName: "spidder",
     outputChannel: output,
     revealOutputChannelOn: RevealOutputChannelOn.Never,

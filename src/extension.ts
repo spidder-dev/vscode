@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
-import { findApp, importsSpidder, planCheck, servedFolder, type CheckPlan } from "./app.ts";
+import { appOf, findApp, importsSpidder, planCheck, servedFolder, type App, type CheckPlan } from "./app.ts";
 import { findSpidder, NotFound, run } from "./command.ts";
 import { fixFor, NotAReport, parseReport, place, summary, type Placed } from "./problems.ts";
 import { LanguageServers } from "./language-server.ts";
@@ -58,6 +58,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     }),
     vscode.workspace.onDidSaveTextDocument((document) => checker.documentChanged(document)),
     vscode.workspace.onDidOpenTextDocument((document) => checker.documentOpened(document)),
+    checker.watchApps(),
     vscode.window.onDidChangeActiveTextEditor(() => {
       checker.showStatus();
       showPreviewButton();
@@ -150,6 +151,13 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
   private warned = new Set<string>();
   /** The `spidder lsp` servers, which check as you type in place of this. */
   servers?: LanguageServers;
+  /**
+   * The apps in the workspace, for the folders they name in `paths`: a file
+   * there is checked with the app. Found once, then kept as pyproject.toml
+   * files change.
+   */
+  private apps: App[] = [];
+  private readonly appsFound: Promise<void> = this.findApps();
 
   constructor() {
     this.status.command = "workbench.actions.view.problems";
@@ -165,7 +173,46 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
     this.status.dispose();
   }
 
+  /** Every app in the workspace: each pyproject.toml with `[tool.spidder]`. */
+  private async findApps(): Promise<void> {
+    const found = await vscode.workspace.findFiles(
+      "**/pyproject.toml",
+      "**/{node_modules,.git,.venv,venv,site-packages}/**",
+      1000,
+    );
+    this.apps = found.flatMap((uri) => appOf(uri.fsPath) ?? []);
+  }
+
+  /**
+   * Keep the apps known as pyproject.toml files come, go and change. When
+   * the folders an app shares change, the servers start again, as each
+   * takes its folders when it starts.
+   */
+  watchApps(): vscode.Disposable {
+    const watcher = vscode.workspace.createFileSystemWatcher("**/pyproject.toml");
+    const changed = async () => {
+      await this.appsFound;
+      const shared = (apps: App[]) =>
+        JSON.stringify(apps.filter((app) => app.paths.length > 0).map((app) => [app.root, app.paths]).sort());
+      const before = shared(this.apps);
+      await this.findApps();
+      if (shared(this.apps) !== before) {
+        this.configurationChanged(true);
+      }
+    };
+    return vscode.Disposable.from(
+      watcher,
+      watcher.onDidCreate(changed),
+      watcher.onDidChange(changed),
+      watcher.onDidDelete(changed),
+    );
+  }
+
   documentOpened(document: vscode.TextDocument): void {
+    void this.appsFound.then(() => this.opened(document));
+  }
+
+  private opened(document: vscode.TextDocument): void {
     const plan = this.plan(document);
     if (!plan) {
       return;
@@ -184,7 +231,7 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
    * the folder is then cleared, so nothing shows twice.
    */
   private async served(plan: CheckPlan): Promise<boolean> {
-    if (!this.servers || !(await this.servers.serves(plan.cwd, plan.app !== undefined))) {
+    if (!this.servers || !(await this.servers.serves(plan.cwd, plan.app !== undefined, plan.app?.paths))) {
       return false;
     }
     const before = this.results.get(plan.cwd);
@@ -199,6 +246,10 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
   }
 
   documentChanged(document: vscode.TextDocument): void {
+    void this.appsFound.then(() => this.saved(document));
+  }
+
+  private saved(document: vscode.TextDocument): void {
     const plan = this.plan(document);
     if (plan) {
       void this.served(plan).then((served) => {
@@ -229,6 +280,7 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
 
   /** `spidder: Check app`: every app open or in the workspace, now. */
   async checkAll(): Promise<void> {
+    await this.appsFound;
     const plans = new Map<string, CheckPlan>();
     for (const document of vscode.workspace.textDocuments) {
       const plan = this.plan(document, true);
@@ -275,7 +327,7 @@ class Checker implements vscode.Disposable, vscode.CodeActionProvider {
     if (document.languageId !== "python" || document.uri.scheme !== "file" || (!always && !enabled())) {
       return undefined;
     }
-    return planCheck(document.fileName, document.getText());
+    return planCheck(document.fileName, document.getText(), undefined, undefined, this.apps);
   }
 
   /** Run one check; a check of the same folder already running runs again after. */
