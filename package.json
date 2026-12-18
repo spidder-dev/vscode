@@ -2,7 +2,7 @@
   "name": "spidder",
   "displayName": "spidder",
   "description": "Errors and warnings in spidder apps, underlined as you type, with quick fixes; a live preview of your app beside the code; what each value updates, above it; Tailwind class completion in className; your tests in the Testing view, run with a click; and commands to run, build and explain apps.",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "publisher": "spidder",
   "license": "MIT",
   "icon": "images/icon.png",

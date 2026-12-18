@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.1
+
+- **Shared folders, checked as you type**: an app can import from a folder
+  outside its own, named in its `pyproject.toml` as
+  `[tool.spidder] paths = ["../shared"]` (spidder 0.16.0 or later). An
+  edit to a file there now shows in the app's files as you type, before
+  you save; before, they showed it only once the file was saved. The
+  extension finds the apps in the workspace when it starts, and starts
+  their language servers again when a `pyproject.toml` changes the folders
+  an app shares. If two open apps share a folder, the first by folder name
+  checks it, so each problem shows once; the other app sees the edit when
+  the file is saved.
+
 ## 0.5.0
 
 - **Debug app**: set a breakpoint on a line of your Python and run
