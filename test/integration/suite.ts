@@ -417,7 +417,8 @@ const debugSession = (after: number) =>
 
 /** The session of the page itself, which js-debug starts under the launch. */
 const pageSession = (parent: vscode.DebugSession) =>
-  until("the page's session", () => sessions.find((session) => session.parentSession === parent), 30_000);
+  // As long as Debug app gives the browser to start: 60 seconds.
+  until("the page's session", () => sessions.find((session) => session.parentSession === parent), 60_000);
 
 test("Debug app serves the app and opens it under the debugger; stopping stops its server", async () => {
   assert.ok(vscode.extensions.getExtension("ms-vscode.js-debug"), "VS Code's JavaScript debugger is there");
@@ -433,6 +434,7 @@ test("Debug app serves the app and opens it under the debugger; stopping stops i
   assert.equal(session.configuration.webRoot, path.join(workspace(), "app"));
   await vscode.debug.stopDebugging(session);
   await until("the server to stop", () => running.running.length === 0);
+  await browserClosed();
   let answered = true;
   for (let i = 0; i < 50 && answered; i++) {
     answered = await fetch(server.url).then(
@@ -517,10 +519,38 @@ test("with the real spidder, a breakpoint on a lambda's line stops in the Python
     await vscode.debug.stopDebugging(parent);
     const running = await debugging();
     await until("the server to stop", () => running.running.length === 0);
+    await browserClosed();
   } finally {
     vscode.debug.removeBreakpoints([breakpoint]);
   }
 });
+
+/**
+ * Wait until the browser of the last debug session has closed. It holds a
+ * lock in the debugger's profile until it has; a launch that finds the lock
+ * asks whether to debug anyway, and in tests that question is refused, so
+ * the next session would not start. The lock is a symlink to nowhere, so it
+ * is looked at, not followed.
+ */
+async function browserClosed(): Promise<void> {
+  const user = process.env.SPIDDER_TEST_USER_DATA;
+  if (!user) {
+    return;
+  }
+  const storage = path.join(user, "User", "workspaceStorage");
+  const locks = () =>
+    (fs.existsSync(storage) ? fs.readdirSync(storage) : [])
+      .map((folder) => path.join(storage, folder, "ms-vscode.js-debug", ".profile", "SingletonLock"))
+      .filter((lock) => {
+        try {
+          fs.lstatSync(lock);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+  await until("the debugger's browser to close", () => locks().length === 0, 30_000);
+}
 
 async function start() {
   const extension = vscode.extensions.getExtension("spidder.spidder");

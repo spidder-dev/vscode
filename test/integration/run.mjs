@@ -24,7 +24,8 @@ try {
     extensionDevelopmentPath: root,
     extensionTestsPath: path.join(root, "dist/test/suite.js"),
     vscodeExecutablePath: process.env.VSCODE_PATH || undefined,
-    extensionTestsEnv: { SPIDDER_REAL: process.env.SPIDDER_REAL ?? "" },
+    // The user data folder, where the tests find the debugger's browser profile.
+    extensionTestsEnv: { SPIDDER_REAL: process.env.SPIDDER_REAL ?? "", SPIDDER_TEST_USER_DATA: path.join(work, "user") },
     launchArgs: [
       workspace,
       "--disable-extensions",
