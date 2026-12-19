@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
+import * as os from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 
@@ -553,44 +554,36 @@ async function browserClosed(): Promise<void> {
           return false;
         }
       });
-  // On GitHub's runners Chrome either closed at once (0.0s) or was still
-  // there after 90 seconds, so this waits 30. When it times out, it says
-  // who holds the lock, so a failure shows a running Chrome from a stale lock.
-  const started = Date.now();
-  const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
-  try {
-    await until("the debugger's browser to close", () => locks().length === 0, 30_000);
-  } catch (error) {
-    console.log(`  (the debugger's browser was still open after ${seconds()}s)`);
-    for (const lock of locks()) {
-      // Chrome's lock points at "hostname-pid".
-      let target = "?";
-      let alive = "?";
-      try {
-        target = fs.readlinkSync(lock);
-        const pid = Number(target.slice(target.lastIndexOf("-") + 1));
-        try {
-          process.kill(pid, 0);
-          alive = "running";
-        } catch {
-          alive = "not running: a stale lock";
-        }
-      } catch (problem) {
-        target = String(problem);
-      }
-      console.log(`  (lock ${lock} -> ${target}, ${alive})`);
+  // Chrome's lock is a symlink to "hostname-pid". On GitHub's runners Chrome
+  // sometimes exits without removing it (seen: its pid gone, no Chrome left).
+  // js-debug then takes the next session's browser for one still running and
+  // asks about it, so a lock whose Chrome has exited is removed, as Chrome
+  // itself would treat it as stale.
+  const owner = (lock: string): number | undefined => {
+    try {
+      const target = fs.readlinkSync(lock);
+      const dash = target.lastIndexOf("-");
+      return target.slice(0, dash) === os.hostname() ? Number(target.slice(dash + 1)) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const running = (pid: number | undefined) => {
+    if (pid === undefined) {
+      return true; // Unknown: wait for it.
     }
     try {
-      const ps = execFileSync("ps", ["-eo", "pid,ppid,etimes,stat,args"], { encoding: "utf8" });
-      for (const line of ps.split("\n").filter((l) => /chrom/i.test(l) && !/crashpad|zygote|--type=/.test(l))) {
-        console.log(`  (process ${line.trim().slice(0, 300)})`);
-      }
-    } catch (problem) {
-      console.log(`  (ps failed: ${String(problem)})`);
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return (error as NodeJS.ErrnoException).code === "EPERM";
     }
-    throw error;
+  };
+  await until("the debugger's browser to close", () => locks().every((lock) => !running(owner(lock))), 30_000);
+  for (const lock of locks()) {
+    console.log(`  (removed a stale lock: Chrome ${owner(lock)} had exited without removing it)`);
+    fs.unlinkSync(lock);
   }
-  console.log(`  (the debugger's browser closed in ${seconds()}s)`);
 }
 
 async function start() {
