@@ -432,6 +432,10 @@ test("Debug app serves the app and opens it under the debugger; stopping stops i
   assert.match(session.configuration.type, /^(pwa-)?chrome$/);
   assert.equal(session.configuration.url, server.url);
   assert.equal(session.configuration.webRoot, path.join(workspace(), "app"));
+  // The page opens under the debugger. Wait for it, as a person would:
+  // stopping while js-debug is still finding and starting Chrome, which
+  // took over 15 seconds on a runner, can leave that Chrome behind.
+  await pageSession(session);
   await vscode.debug.stopDebugging(session);
   await until("the server to stop", () => running.running.length === 0);
   await browserClosed();
