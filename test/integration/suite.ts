@@ -553,7 +553,18 @@ async function browserClosed(): Promise<void> {
           return false;
         }
       });
-  await until("the debugger's browser to close", () => locks().length === 0, 30_000);
+  // Chrome closes slowly on GitHub's runners: after the page opened, its
+  // lock was seen to outlast a 30-second wait, then go. Each wait is logged,
+  // so a failure shows whether Chrome was slow or stuck.
+  const started = Date.now();
+  const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
+  try {
+    await until("the debugger's browser to close", () => locks().length === 0, 90_000);
+  } catch (error) {
+    console.log(`  (the debugger's browser was still open after ${seconds()}s)`);
+    throw error;
+  }
+  console.log(`  (the debugger's browser closed in ${seconds()}s)`);
 }
 
 async function start() {
