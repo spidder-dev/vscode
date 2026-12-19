@@ -553,15 +553,41 @@ async function browserClosed(): Promise<void> {
           return false;
         }
       });
-  // Chrome closes slowly on GitHub's runners: after the page opened, its
-  // lock was seen to outlast a 30-second wait, then go. Each wait is logged,
-  // so a failure shows whether Chrome was slow or stuck.
+  // On GitHub's runners Chrome either closed at once (0.0s) or was still
+  // there after 90 seconds, so this waits 30. When it times out, it says
+  // who holds the lock, so a failure shows a running Chrome from a stale lock.
   const started = Date.now();
   const seconds = () => ((Date.now() - started) / 1000).toFixed(1);
   try {
-    await until("the debugger's browser to close", () => locks().length === 0, 90_000);
+    await until("the debugger's browser to close", () => locks().length === 0, 30_000);
   } catch (error) {
     console.log(`  (the debugger's browser was still open after ${seconds()}s)`);
+    for (const lock of locks()) {
+      // Chrome's lock points at "hostname-pid".
+      let target = "?";
+      let alive = "?";
+      try {
+        target = fs.readlinkSync(lock);
+        const pid = Number(target.slice(target.lastIndexOf("-") + 1));
+        try {
+          process.kill(pid, 0);
+          alive = "running";
+        } catch {
+          alive = "not running: a stale lock";
+        }
+      } catch (problem) {
+        target = String(problem);
+      }
+      console.log(`  (lock ${lock} -> ${target}, ${alive})`);
+    }
+    try {
+      const ps = execFileSync("ps", ["-eo", "pid,ppid,etimes,stat,args"], { encoding: "utf8" });
+      for (const line of ps.split("\n").filter((l) => /chrom/i.test(l) && !/crashpad|zygote|--type=/.test(l))) {
+        console.log(`  (process ${line.trim().slice(0, 300)})`);
+      }
+    } catch (problem) {
+      console.log(`  (ps failed: ${String(problem)})`);
+    }
     throw error;
   }
   console.log(`  (the debugger's browser closed in ${seconds()}s)`);
