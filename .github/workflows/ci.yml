@@ -44,7 +44,7 @@ jobs:
       - run: npm ci
       # Chrome's very first start on a fresh runner takes about 10 seconds,
       # and later ones about 1 (timed on the runner), so Debug app's test
-      # could miss the 30 seconds it waits for the browser. Start Chrome
+      # could miss the 60 seconds it waits for the browser. Start Chrome
       # once first, as VS Code's debugger does: with a window, under xvfb.
       - run: >-
           time xvfb-run -a sh -c 'timeout 120 google-chrome --user-data-dir="$(mktemp -d)" --no-first-run
@@ -76,7 +76,7 @@ jobs:
       - run: npm ci
       # Chrome's very first start on a fresh runner takes about 10 seconds,
       # and later ones about 1 (timed on the runner), so Debug app's test
-      # could miss the 30 seconds it waits for the browser. Start Chrome
+      # could miss the 60 seconds it waits for the browser. Start Chrome
       # once first, as VS Code's debugger does: with a window, under xvfb.
       - run: >-
           time xvfb-run -a sh -c 'timeout 120 google-chrome --user-data-dir="$(mktemp -d)" --no-first-run
