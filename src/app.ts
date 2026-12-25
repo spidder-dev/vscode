@@ -153,9 +153,12 @@ export function servedFolder(cwd: string, args: string[], read = readText): stri
   return path.dirname(path.resolve(cwd, file));
 }
 
-/** Whether Python source imports spidder: `from spidder import ...`. */
+/**
+ * Whether Python source imports spidder: `from spidder import ...`. Importing
+ * `spidder.server` doesn't count: that's a server's own file, not an app's.
+ */
 export function importsSpidder(source: string): boolean {
-  return /^[ \t]*(from[ \t]+spidder(_ui)?[ \t.]|import[ \t]+spidder\b)/m.test(source);
+  return /^[ \t]*(from[ \t]+spidder(_ui)?(?!\.server\b)[ \t.]|import[ \t]+spidder\b(?!\.server\b))/m.test(source);
 }
 
 /**

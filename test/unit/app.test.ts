@@ -54,6 +54,10 @@ test("spidder imports are recognised, and look-alikes are not", () => {
   assert.ok(!importsSpidder("import spiddery\n"));
   assert.ok(!importsSpidder("# from spidder import x\n"));
   assert.ok(!importsSpidder("from flask import Flask\n"));
+  // A server's own file, unless it imports an app's names too.
+  assert.ok(!importsSpidder("from fastapi import FastAPI\nfrom spidder.server import table_page\n"));
+  assert.ok(!importsSpidder("import spidder.server\n"));
+  assert.ok(importsSpidder("from spidder.server import table_page\nfrom spidder import component\n"));
 });
 
 test("saving a file of an app checks the entry, and the file if the entry may not reach it", () => {

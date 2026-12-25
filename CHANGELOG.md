@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Your server's own files aren't checked as spidder code** (#22): one
+  that imports `spidder.server`, which runs in Python on the server, gets no
+  errors from spidder.
 - **Debug app waits up to 60 seconds for the browser**, not 30. A first
   start with a new profile on a slow machine could take longer than 30
   seconds, and the debugging then failed with "Could not attach to main
