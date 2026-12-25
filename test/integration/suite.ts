@@ -337,7 +337,8 @@ test("the preview shows the app beside the code, served by a spidder dev of its 
   assert.notEqual(running.args[running.args.indexOf("--port") + 1], "8000");
   assert.equal(previewTab()?.label, "Preview: app");
   const page = await (await fetch(running.kind === "running" ? running.url : "")).text();
-  assert.match(page, /<title>spidder dev<\/title>/);
+  // The project's name, since spidder 0.20.1; the stand-in still says "spidder dev".
+  assert.match(page, /<title>(fixture|spidder dev)<\/title>/);
   assert.match(page, /id="app"/);
   if (!process.env.SPIDDER_REAL) {
     // The stand-in prints what asks for a page: the panel's frame did.
