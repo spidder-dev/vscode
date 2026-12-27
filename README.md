@@ -1,6 +1,6 @@
 # spidder for VS Code
 
-[spidder](https://spidder.in) builds web apps from Python. This extension
+[spidder](https://spidder.in), the Python frontend framework, builds web UIs in pure Python. This extension
 shows spidder's errors and warnings in your code as you type, with a fix
 for a misspelled name; shows your app beside the code as you work on it,
 and above each value what it updates on the page; stops at breakpoints
